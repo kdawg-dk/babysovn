@@ -1,0 +1,68 @@
+rules_version = '2';
+// Babysøvn – sikkerhedsregler for Firestore. Indsættes under Firebase → Firestore Database → Rules.
+// HUSK: skriv din egen Google-adresse i isAdmin() nedenfor.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    // Admin: kun din Google-konto (bekræftet e-mail). Bruges af adminpanelet (/admin/).
+    function isAdmin() {
+      return signedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in ['DIN-GMAIL@gmail.com'];
+    }
+    function fam(fid) { return /databases/$(database)/documents/families/$(fid); }
+    function inv(code) { return /databases/$(database)/documents/invites/$(code); }
+    function isMember(fid) { return signedIn() && request.auth.uid in get(fam(fid)).data.members; }
+
+    // Invitationer: oprettes af admin. Koden er hemmeligheden, så den kan slås op, men ikke listes.
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow list, create, delete: if isAdmin();
+      // En ny familie bruger invitationen i samme skrivning (familien skal pege på invitationen).
+      allow update: if isAdmin()
+        || (signedIn()
+            && resource.data.used == false && resource.data.get('revoked', false) == false
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used', 'usedAt', 'usedBy', 'family'])
+            && request.resource.data.used == true
+            && request.resource.data.usedBy == request.auth.uid
+            && getAfter(fam(request.resource.data.family)).data.invite == code);
+    }
+
+    match /families/{fid} {
+      // Man skal kende familiekoden for at slå familien op. Kun admin kan liste familier.
+      allow get: if signedIn();
+      allow list: if isAdmin();
+      // Ny familie: med en gyldig, ubrugt invitation (som bruges i samme skrivning), eller som nyt kodenavn
+      // for en familie, man allerede er medlem af ("Skift familiekode").
+      allow create: if signedIn()
+        && fid.size() == 12
+        && request.resource.data.members == [request.auth.uid]
+        && ((request.resource.data.get('invite', '') != ''
+             && get(inv(request.resource.data.invite)).data.used == false
+             && get(inv(request.resource.data.invite)).data.get('revoked', false) == false
+             && getAfter(inv(request.resource.data.invite)).data.used == true
+             && getAfter(inv(request.resource.data.invite)).data.family == fid)
+            || (request.resource.data.get('rotatedFrom', '') != ''
+                && request.auth.uid in get(fam(request.resource.data.rotatedFrom)).data.members));
+      // Medlemmer må ændre indstillinger. En ny enhed må kun tilføje sig selv som medlem. Admin må alt.
+      allow update: if isAdmin()
+        || (signedIn() && request.auth.uid in resource.data.members)
+        || (signedIn()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
+            && request.resource.data.members.toSet().difference(resource.data.members.toSet()) == [request.auth.uid].toSet()
+            && resource.data.members.toSet().difference(request.resource.data.members.toSet()).size() == 0);
+      allow delete: if isAdmin();
+
+      // Dagene (søvndata): kun familiens medlemmer. Admin kan slette (efter dato) uden at kunne læse dem.
+      match /days/{day} {
+        allow read, write: if isMember(fid);
+        allow delete: if isAdmin();
+      }
+      // Ændringshistorik (Seneste ændringer / gendan): kun medlemmer. Admin kan slette (efter dato) uden at læse.
+      match /history/{day} {
+        allow read, write: if isMember(fid);
+        allow delete: if isAdmin();
+      }
+    }
+  }
+}

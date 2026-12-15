@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Babysøvn – admin</title>
+<style>
+:root { --bg: #f1f4f1; --card: #fff; --ink: #16241d; --muted: #5f7067; --line: #dfe6e1; --acc: #1f4d3a; --bad: #b5483d; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --bg: #132119; --card: #192a21; --ink: #dce6df; --muted: #8fa196; --line: #2e4437; --acc: #7fbf9d; --bad: #e0857a; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; padding: env(safe-area-inset-top, 0) 0 env(safe-area-inset-bottom, 0); }
+main { max-width: 760px; margin: 0 auto; padding: 16px; }
+h1 { font-size: 1.4rem; margin: 8px 0 2px; } h2 { font-size: 1.05rem; margin: 22px 0 8px; }
+.sub { color: var(--muted); font-size: 0.85rem; margin: 2px 0; }
+.card { background: var(--card); border-radius: 14px; padding: 12px 14px; margin: 8px 0; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+input { font: inherit; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); min-width: 0; flex: 1 1 160px; }
+button, .btn { font: inherit; font-weight: 600; padding: 9px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; text-decoration: none; display: inline-block; }
+.primary { background: var(--acc); border-color: var(--acc); color: #fff; } .danger { color: var(--bad); }
+.item { border-top: 1px solid var(--line); padding: 10px 0; } .item:first-child { border-top: 0; }
+.code { font-family: ui-monospace, Menlo, monospace; font-weight: 700; letter-spacing: 0.04em; }
+.tag { display: inline-block; font-size: 0.75rem; padding: 0 8px; border-radius: 999px; background: var(--bg); color: var(--muted); margin-left: 6px; }
+.tag.ok { color: var(--acc); } .tag.bad { color: var(--bad); }
+.dev { display: flex; justify-content: space-between; gap: 8px; font-size: 0.88rem; color: var(--muted); padding: 3px 0; }
+.err { color: var(--bad); } .hidden { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Babysøvn – admin</h1>
+  <p class="sub" id="who">Ikke logget ind.</p>
+  <div id="out" class="card hidden"><button class="primary" id="login">Log ind med Google</button></div>
+  <div id="in" class="hidden">
+    <p class="row"><button id="logout">Log ud</button><button id="reload">Opdatér</button></p>
+    <p class="err" id="err"></p>
+    <h2>Inviter</h2>
+    <div class="card">
+      <div class="row"><input id="invNote" placeholder="Hvem (fx Mormor)" maxlength="60"><input id="invEmail" type="email" placeholder="E-mail (valgfri)" maxlength="120"></div>
+      <p class="row" style="margin: 10px 0 0"><button class="primary" id="invCreate">Opret invitation</button></p>
+      <div id="invNew"></div>
+    </div>
+    <h2>Invitationer</h2><div class="card" id="invites"></div>
+    <h2>Familier</h2><div class="card" id="families"></div>
+    <h2>Lukkede koder <span class="sub">(efter "Skift familiekode")</span></h2><div class="card" id="closed"></div>
+    <p class="sub">Panelet viser ikke søvndata. Sletning af en familie sletter dens dage efter dato uden at læse dem.</p>
+  </div>
+</main>
+<script type="module" src="admin.js"></script>
+</body>
+</html>

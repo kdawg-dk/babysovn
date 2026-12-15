@@ -1,0 +1,14 @@
+# Cloudflare Pages: these files must always be checked for a newer version,
+# so updates reach the phones reliably. Everything else may be cached normally.
+/
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache
+/sw.js
+  Cache-Control: no-cache
+/js/version.js
+  Cache-Control: no-cache
+/manifest.webmanifest
+  Cache-Control: no-cache
+/styles.css
+  Cache-Control: no-cache

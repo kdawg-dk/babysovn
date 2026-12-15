@@ -1,0 +1,13 @@
+{
+  "name": "babysovn-tests",
+  "private": true,
+  "description": "Tests for Babysøvn-appen. Ligger uden for app-mappen, så de ikke bliver lagt på Cloudflare Pages.",
+  "scripts": {
+    "test": "node run-all.js",
+    "test:quick": "node run-all.js --quick"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.2",
+    "jsdom": "^24.0.0"
+  }
+}

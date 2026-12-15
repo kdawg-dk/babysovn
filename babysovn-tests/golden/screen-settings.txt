@@ -1,0 +1,194 @@
+Indstillinger
+BARN OG NAT
+Navn
+Fødselsdato
+til anbefalet søvn i Indsigt
+Nattetid starter
+Nattetid slutter
+foreslår lur eller nat og mørk skærm
+Op for dagen
+langt tryk på cirklen virker fra
+kl. 06:45
+kl. 06:30
+kl. 06:15
+kl. 06:00
+kl. 05:45
+kl. 05:30
+kl. 05:15
+kl. 05:00
+kl. 04:45
+kl. 04:30
+kl. 04:15
+kl. 04:00
+kl. 03:45
+kl. 03:30
+kl. 03:15
+kl. 03:00
+Kort lur er under
+30 min
+40 min
+45 min
+50 min
+1 t
+Lang lur er over
+lure imellem er mellemlange
+1 t
+1 t 15 min
+1 t 30 min
+1 t 45 min
+2 t
+2 t 30 min
+Korte opvågninger
+tæller som søvn op til
+Fra
+5 min
+10 min
+15 min
+20 min
+25 min
+30 min
+Saml opvågninger
+med op til så meget søvn imellem
+Fra
+1 min
+2 min
+3 min
+5 min
+10 min
+15 min
+20 min
+Selv til ro tæller ikke
+som opvågning, hvis den varer op til
+Fra
+1 min
+2 min
+3 min
+4 min
+5 min
+6 min
+7 min
+8 min
+9 min
+10 min
+11 min
+12 min
+13 min
+14 min
+15 min
+Amning om natten
+tæller som søvn
+
+Reglerne bruges kun, når søvn og vågentid regnes ud. Alle opvågninger og amninger gemmes, som de er registreret.
+
+DAGSRYTME
+Putning tidligst
+Putning tilsigtet
+Putning senest
+overskrides aldrig
+Korteste vågenvindue
+1 t
+1 t 15 min
+1 t 30 min
+1 t 45 min
+2 t
+2 t 15 min
+2 t 30 min
+2 t 45 min
+3 t
+Sidste vindue før natten
+mindst
+2 t
+2 t 15 min
+2 t 30 min
+2 t 45 min
+3 t
+3 t 15 min
+3 t 30 min
+3 t 45 min
+4 t
+4 t 15 min
+4 t 30 min
+Sidste vindue før natten
+højst
+3 t
+3 t 15 min
+3 t 30 min
+3 t 45 min
+4 t
+4 t 15 min
+4 t 30 min
+4 t 45 min
+5 t
+5 t 15 min
+5 t 30 min
+Længste vågenvindue
+før en lur
+2 t 30 min
+2 t 45 min
+3 t
+3 t 15 min
+3 t 30 min
+3 t 45 min
+4 t
+4 t 15 min
+4 t 30 min
+4 t 45 min
+5 t
+5 t 15 min
+5 t 30 min
+5 t 45 min
+6 t
+Korteste lur
+hvis vi vækker ham
+15 min
+20 min
+25 min
+30 min
+35 min
+40 min
+45 min
+50 min
+55 min
+1 t
+
+Vejledende ved 6 mdr.: 2–3 lure, vågenvinduer ca. 2–3½ t. Kilderne varierer, og hvert barn er forskelligt.
+
+PLANER
+Putteritual
+5 trin
+›
+Trøsteplan
+3 trin
+›
+SKÆRM
+Mørk skærm
+I nattetiden
+Følg telefonen
+Altid
+Aldrig
+Vibration ved tryk
+
+Gælder kun denne telefon.
+
+FAMILIE OG ENHEDER
+Familiekode
+TEST-TEST-TEST
+›
+App-adresse
+127.0.0.1:PORT
+›
+Forbundne enheder
+1
+›
+DATA
+Sikkerhedskopi
+aldrig
+›
+Seneste ændringer
+gendan, hvis noget er slettet ved en fejl
+›
+Fjern denne telefon fra familien
+
+Data bliver liggende og kan hentes igen med familiekoden.
+
+Babysøvn version N

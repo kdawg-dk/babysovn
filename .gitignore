@@ -1,0 +1,6 @@
+node_modules/
+__pycache__/
+babysovn-tests/screenshots/
+# Visuel reference afhænger af browser og skrifttyper på maskinen: laves ved første kørsel af visual_golden.py
+babysovn-tests/golden/visual/
+.DS_Store
