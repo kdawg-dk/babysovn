@@ -6,7 +6,8 @@ import { FULL_OPTS, reportCSV, saveFile, shareFile } from './report.js';
 import { markBackup, openBackupSheet, openImportSheet } from './screen-settings.js';
 import { S, rt } from './state.js';
 import { makeCtx } from './stats.js';
-import { createFamily, flattenDays, importPlan, loadAllDays } from './sync.js';
+import { flattenDays, importPlan, loadAllDays } from './backup-store.js';
+import { createFamily } from './family.js';
 import { todayKey } from './util.js';
 import { showMsg } from './views.js';
 

@@ -91,6 +91,13 @@ with sync_playwright() as pw:
     with open(os.path.join(root, 'js', 'util.js'), 'a') as f: f.write('\nwindow.__RELEASE = "ny";\n')
     p.reload(); p.wait_for_timeout(800)
     ok('ny udgivelse hentes med det samme (ingen blanding af versioner)', p.evaluate('window.__RELEASE') == 'ny')
+    # Adminpanelet må aldrig gemmes som appens forside (så appen viser adminpanelet uden net)
+    p.goto(base + '/admin/'); p.wait_for_timeout(800)
+    cached = p.evaluate("caches.keys().then(ks => caches.open(ks[0])).then(c => c.match(location.origin + '/index.html')).then(r => r ? r.text() : '')")
+    ok('efter besøg på /admin/ er den gemte forside stadig appen', '<main id="view">' in cached and 'admin.js' not in cached, cached[:120])
+    ctx.set_offline(True); p.goto(base + '/'); p.wait_for_timeout(1000)
+    ok('appen åbner uden net efter et besøg på /admin/ (ikke adminpanelet)', p.title() == 'Babysøvn' and p.evaluate('!!document.querySelector("#view h1")'), p.title())
+    ctx.set_offline(False)
     ctx.close()
 
     print('3. Dagtilstand (lys skærm) og langt navn')
@@ -604,8 +611,10 @@ with sync_playwright() as pw:
         ok(f'{wid}px: ingen fejl', not errs, errs)
         ctx.close()
     print('21. Forslag: felterne med vågentid passer på smalle og brede skærme')
+    # Fast klokkeslæt (i dag kl. 13), så forslaget altid vises (det skjules efter puttetid)
+    _lt = time.localtime(); T13 = time.mktime((_lt.tm_year, _lt.tm_mon, _lt.tm_mday, 13, 0, 0, 0, 0, -1)) * 1000
     def seed_day(goal=0):
-        now = time.time() * 1000; F = 'families/TESTTESTTEST'
+        now = T13; F = 'families/TESTTESTTEST'
         docs = {F: {'members': ['u1'], 'settings': {'name': 'Vincent', 'nightFrom': hhmm(now + 6 * H), 'nightTo': hhmm(now - 6 * H), 'awakeTarget': goal}}}
         def put(i, typ, st, en):
             k = key(st); d = docs.setdefault(F + '/days/' + k, {'date': k, 'sessions': {}}); d['sessions'][i] = {'type': typ, 'start': st, 'end': en, 'wakings': []}
@@ -617,7 +626,7 @@ with sync_playwright() as pw:
         return docs
     for wid, goal in ((340, 0), (412, 0), (340, 600)):
         ctx, p, errs = page(b, base, seed_day(goal), scheme='light')
-        p.set_viewport_size({'width': wid, 'height': 900})
+        p.set_viewport_size({'width': wid, 'height': 900}); p.clock.install(time=T13 / 1000)
         p.goto(base + '/index.html'); p.wait_for_selector('.orb'); p.wait_for_timeout(300)
         p.click('.fcline'); p.wait_for_timeout(500)
         r = p.evaluate("""(() => { const box = document.querySelector('#sheet .fcawake'); if (!box) return null; const bb = box.getBoundingClientRect();
@@ -636,6 +645,36 @@ with sync_playwright() as pw:
             ok(f'{wid}px: indstillingen "Tilsigtet vågentid" står i Dagsrytme uden at flyde over', row['val'] == '600' and 'Tilsigtet vågentid' in row['txt'] and not row['over'], row)
             p.screenshot(path=os.path.join(HERE, 'screenshots', 'dagsrytme_maal.png'), full_page=False)
         ok(f'{wid}px: ingen fejl', not errs, errs)
+        ctx.close()
+    print('22. Skrifttyper ligger i appen (ingen forespørgsler til Google)')
+    ctx, p, errs = page(b, base, seed('sleep'), scheme='light')
+    google = []
+    p.on('request', lambda r: google.append(r.url) if 'fonts.googleapis' in r.url or 'fonts.gstatic' in r.url else None)
+    p.goto(base + '/index.html'); p.wait_for_selector('.orb'); p.wait_for_timeout(800)
+    fonts = p.evaluate("document.fonts.ready.then(() => ({ figtree: document.fonts.check('600 16px Figtree'), fraunces: document.fonts.check('400 32px Fraunces'), loaded: [...document.fonts].filter(f => f.status === 'loaded').map(f => f.family) }))")
+    ok('ingen forespørgsler til Google Fonts', not google, google[:2])
+    ok('Figtree og Fraunces indlæses fra appens egne filer', fonts['figtree'] and fonts['fraunces'] and 'Figtree' in str(fonts['loaded']) and 'Fraunces' in str(fonts['loaded']), fonts)
+    ctx.close()
+
+    print('23. Tilgængelighed (axe-core, WCAG 2.1 AA): ingen alvorlige fund på hovedskærmene i lyst og mørkt tema')
+    AXE = open(os.path.join(HERE, 'node_modules', 'axe-core', 'axe.min.js')).read()
+    def axe_run(p):
+        p.wait_for_timeout(700)  # efter skærmens overgang (ellers måles farverne midt i en udtoning)
+        if not p.evaluate('!!window.axe'): p.add_script_tag(content=AXE)
+        return p.evaluate("""async () => (await axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'best-practice'], rules: { 'meta-viewport': { enabled: false } } })).violations.filter(v => v.impact === 'serious' || v.impact === 'critical' || v.id === 'heading-order').map(v => v.id + ' ×' + v.nodes.length + ': ' + v.nodes.slice(0, 2).map(n => n.target.join(' ')).join(', '))""")
+    for scheme in ('light', 'dark'):
+        d = seed('wake')
+        ctx, p, errs = page(b, base, d, scheme=scheme)
+        p.add_init_script(f'localStorage.setItem("babysovn:theme", "{scheme}")')
+        p.goto(base + '/index.html'); p.wait_for_selector('.orb')
+        for tab in ('now', 'days', 'insights', 'settings'):
+            p.click(f'.tabs [data-v="{tab}"]'); v = axe_run(p)
+            ok(f'{scheme} · {tab}: ingen alvorlige fund', not v, v)
+        ctx.close()
+        ctx, p, errs = page(b, base, seed_day(600), scheme=scheme)
+        p.add_init_script(f'localStorage.setItem("babysovn:theme", "{scheme}")'); p.clock.install(time=T13 / 1000)
+        p.goto(base + '/index.html'); p.wait_for_selector('.orb'); p.click('.fcline'); v = axe_run(p)
+        ok(f'{scheme} · forslagsarket: ingen alvorlige fund', not v, v)
         ctx.close()
     b.close()
 srv.shutdown(); shutil.rmtree(tmp)

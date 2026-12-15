@@ -5,7 +5,7 @@ import { closeEditor } from './editor.js';
 import { ongoing, openWaking } from './model.js';
 import { S, allSessions, babyName, ctx, findSession, rt, ui } from './state.js';
 import { autoType, napShouldBeNight, nightToResume, pickedType, staleNight } from './stats.js';
-import { modifyDay } from './sync.js';
+import { modifyDay } from './days-store.js';
 import { DUP, HOUR, MIN, buzz, clone, esc, fmtTime, hm, keyOf, step5, uid } from './util.js';
 import { hideToast, sheet, showMsg, showToast } from './views.js';
 

@@ -27,6 +27,15 @@ while (queue.length) {
 }
 const unreached = jsFiles.map(f => f.slice(3)).filter(f => !seen.has(f) && f !== 'version.js');
 ok('alle moduler bruges (nås fra main.js eller er versionsfilen)', !unreached.length, unreached.join(', '));
+const fontFiles = fs.existsSync(path.join(app, 'fonts')) ? fs.readdirSync(path.join(app, 'fonts')).filter(f => f.endsWith('.woff2')).map(f => 'fonts/' + f) : [];
+ok('skrifttyperne står i offline-listen', fontFiles.length >= 2 && fontFiles.every(f => listed.has(f)), fontFiles.filter(f => !listed.has(f)).join(', '));
+// ---------- Sikkerhed og privatliv: headers og ingen tredjeparts-skrifttyper
+console.log('Struktur: sikkerheds-headers og tredjeparter');
+const headers = fs.readFileSync(path.join(app, '_headers'), 'utf8');
+for (const h of ["X-Content-Type-Options: nosniff", "X-Frame-Options: DENY", "frame-ancestors 'none'", 'Referrer-Policy:', 'Permissions-Policy:', 'Strict-Transport-Security:'])
+  ok(`_headers sætter ${h.split(':')[0]}`, new RegExp('^/\\*\\s*$[\\s\\S]*' + h.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'm').test(headers));
+const html = fs.readFileSync(path.join(app, 'index.html'), 'utf8') + fs.readFileSync(path.join(app, 'styles.css'), 'utf8');
+ok('ingen Google Fonts (privatliv: ingen IP-adresser til Google ved hver åbning)', !/fonts\.(googleapis|gstatic)\.com/.test(html + sw));
 // ---------- CSS: ingen død CSS, faste afsnit og ingen dubletter inden for et afsnit
 console.log('Struktur: styles.css');
 const css = fs.readFileSync(path.join(app, 'styles.css'), 'utf8'), cssBody = css.replace(/\/\*[\s\S]*?\*\//g, '');

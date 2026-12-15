@@ -113,7 +113,7 @@ function fcWhyGoal(f) {
   return out;
 }
 // "Derfor": hvorfor dette antal lure, hvorfor ikke de andre, og hvorfor puttetiden ligger hvor den gør.
-function fcWhy(f, now) {
+function fcWhy(f) {
   if (f.goal) return fcWhyGoal(f).map(([m, t, c]) => `<div class="fcwhy${c}"><span>${m}</span><span>${t}</span></div>`).join('');
   const p = f.best,
     st = f.st,
@@ -209,7 +209,7 @@ export function openForecast() {
     <p class="fc-sum">${fcSummary(f)}</p>
     ${fcAwakeHTML(fcAwake(c, f))}
     <div class="fcplan">${rows.join('')}</div>
-    <h3 class="fc-h">Derfor</h3>${fcWhy(f, now)}
+    <h3 class="fc-h">Derfor</h3>${fcWhy(f)}
     <p class="fc-foot">${f.historyDays >= 3 ? `Bygger på jeres seneste ${f.historyDays} hele dage; nyere dage vejer mest.` : 'For få dage endnu; bruger vejledende værdier.'}<br>${accTxt}<br>${f.goal ? 'Målet og rammerne' : 'Rammerne'} ændres under Indstillinger → Dagsrytme.</p>`,
   );
 }

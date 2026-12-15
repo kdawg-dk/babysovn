@@ -7,6 +7,7 @@
     "test:quick": "node run-all.js --quick"
   },
   "devDependencies": {
+    "axe-core": "^4.14.1",
     "esbuild": "^0.24.2",
     "jsdom": "^24.0.0"
   }

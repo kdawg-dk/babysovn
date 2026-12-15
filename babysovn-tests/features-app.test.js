@@ -39,12 +39,17 @@ async function scenario(name) {
    ok('denne enhed er markeret', tx(rows[0]).includes('denne'));
    ok('aktiv partner kan ikke fjernes', rows.filter(r => r.querySelector('[data-act="devRemove"]')).length === 1);
    ok('gammel enhed viser sidst aktiv', rows.some(r => tx(r).includes('iPhone (browser)') && tx(r).includes('sidst aktiv')));
+   ok('teksten siger ærligt, at fjern kun fjerner fra listen, og at kodeskift lukker ude', A.sheet().includes('kan fjernes fra listen') && A.sheet().includes('kommer selv tilbage') && A.sheet().includes('Skal en telefon lukkes ude, så skift familiekode'), A.sheet().slice(0, 400));
    A.click('[data-act="devRemove"]'); await sleep(5); A.click('[data-act="devRemove"]'); await sleep(60);
-   ok('gammel enhed fjernet', !ST.docs.get('families/' + code).members.includes('uOld') && !(ST.docs.get('families/' + code).devices || {}).uOld); }
+   ok('gammel enhed fjernet', !ST.docs.get('families/' + code).members.includes('uOld') && !(ST.docs.get('families/' + code).devices || {}).uOld);
+   ok('beskeden siger "fjernet fra listen"', A.toast() === 'Enheden er fjernet fra listen.', A.toast()); }
 
  console.log('I. Skift familiekode');
  { const { A, code } = await scenario(); const B = device('uB'); await sleep(30); B.d.getElementById('obCode').value = code; B.click('[data-act="join"]'); await sleep(80);
    const before = [...ST.docs.keys()].filter(p => p.startsWith('families/' + code + '/days/')).length;
+   { const f = ST.docs.get('families/' + code); f.plans = { ritual: { steps: ['Bad', 'Bog'], updatedAt: 1 } }; ST.docs.set('families/' + code, f); }
+   ST.docs.set('families/' + code + '/history/' + key(Date.now()), { entries: [{ t: Date.now() - 6e4, k: key(Date.now()), by: 'uA', label: 'Lur tilføjet', big: false, before: null }] });
+   await flush();
    A.click('.tabs [data-v="settings"]'); A.click('[data-act="devSheet"]'); A.click('[data-act="rotateAsk"]'); await sleep(5);
    ok('bekræftelse forklarer konsekvensen', A.sheet().includes('den gamle holder op med at virke'));
    A.click('[data-act="rotateGo"]'); await sleep(200);
@@ -54,6 +59,9 @@ async function scenario(name) {
    ok('gamle data slettet', [...ST.docs.keys()].filter(p => p.startsWith('families/' + code + '/days/')).length === 0);
    const old = ST.docs.get('families/' + code);
    ok('gammel kode lukket', old.closed === true && old.members.length === 0);
+   ok('putteritual og trøsteplan følger med til den nye kode', JSON.stringify(ST.docs.get('families/' + newCode).plans) === JSON.stringify({ ritual: { steps: ['Bad', 'Bog'], updatedAt: 1 } }), JSON.stringify(ST.docs.get('families/' + newCode).plans));
+   ok('ændringshistorikken følger med', (ST.docs.get('families/' + newCode + '/history/' + key(Date.now())) || {}).entries?.length === 1);
+   ok('den gamle kodes historik og planer er slettet', ![...ST.docs.keys()].some(p => p.startsWith('families/' + code + '/history/')) && old.plans === undefined, JSON.stringify(old.plans));
    A.click('[data-act="edClose"]'); A.click('.tabs [data-v="now"]'); await sleep(20);
    ok('data stadig synlige efter skift', !!$(A, '.ncard'));
    await sleep(60);
@@ -331,5 +339,42 @@ async function scenario(name) {
    ok('"Tilbage" viser redigeringen igen (som lur, ikke gemt)', A.sheet().includes('Ret søvn') && sess(code, 'n').type === 'night');
    A.click('#sheet [data-act="edSave"]'); await sleep(760); A.click('#sheet [data-act="edSaveNap"]'); await sleep(40);
    ok('"Gem som lur" efter et øjeblik gemmer den som lur', sess(code, 'n').type === 'nap' && !(sess(code, 'n').wakings || []).length); }
+ console.log('AT. Dobbeltregistrering lægges sammen og beholder "udeladt"');
+ { reset(); const { A, code } = await family('Vincent'); const now = Date.now();
+   put(code, 'n1', 'night', now - 30 * H, now - 20 * H, [], { excluded: true });
+   put(code, 'n2', 'night', now - 30 * H + 60e3, now - 19.5 * H, []);
+   await flush(); await sleep(700);
+   const all = [...ST.docs.entries()].filter(([p]) => p.startsWith(`families/${code}/days/`)).flatMap(([, d]) => Object.entries(d.sessions || {}));
+   ok('de to nætter er lagt sammen til én', all.length === 1, all.map(x => x[0]).join(','));
+   ok('den samlede nat er stadig udeladt fra tallene', all.length === 1 && all[0][1].excluded === true, JSON.stringify(all[0] && all[0][1]));
+   ok('den samlede nat slutter ved den seneste afslutning', all.length === 1 && all[0][1].end === now - 19.5 * H); }
+ console.log('AU. Ark: modal dialog, fokus til overskriften og tilbage ved lukning');
+ { const { A } = await scenario();
+   A.click('.tabs [data-v="settings"]'); await sleep(10);
+   const opener = A.d.querySelector('[data-act="devSheet"]'); opener.focus(); A.click('[data-act="devSheet"]'); await sleep(20);
+   const card = A.d.querySelector('#sheet [role="dialog"]'), act = A.d.activeElement;
+   ok('arket er markeret som modal dialog', card && card.getAttribute('aria-modal') === 'true');
+   ok('fokus flyttes til arkets overskrift', act && act.tagName === 'H2' && A.d.getElementById('sheet').contains(act), act && act.outerHTML.slice(0, 80));
+   A.click('#sheet [data-act="edClose"]'); await sleep(400);
+   ok('fokus tilbage på knappen, der åbnede arket', A.d.activeElement === opener || !opener.isConnected, A.d.activeElement && A.d.activeElement.outerHTML.slice(0, 80));
+   // Et ark, der selv giver et felt fokus (dagens note), beholder det
+   A.click('.tabs [data-v="now"]'); await sleep(10);
+   const note = A.d.querySelector('[data-focus="note"]'); if (note) { A.click('[data-focus="note"]'); await sleep(60); }
+   const ta = A.d.querySelector('#view textarea, #sheet textarea');
+   ok('noten beholder fokus (overskriften tager det ikke)', !!ta && A.d.activeElement === ta, (ta ? 'ta findes' : 'ingen textarea') + ' / ' + (A.d.activeElement && A.d.activeElement.tagName)); }
+
+ console.log('AV. Fejl, som ingen fanger: kort besked og gemt til fejlfinding');
+ { const { A } = await scenario();
+   const fire = (file, msg) => A.w.dispatchEvent(new A.w.ErrorEvent('error', { message: msg, filename: file, error: { stack: 'TypeError: ' + msg + '\n    at ' + file + ':1:1' } }));
+   fire('https://andet-sted.example/udvidelse.js', 'fremmed fejl'); await sleep(10);
+   ok('fejl fra en browserudvidelse ignoreres', !A.toast().includes('Noget gik galt') && !A.w.localStorage.getItem('babysovn:lastError'), A.toast());
+   fire(A.w.location.origin + '/js/actions.js', "Cannot read properties of undefined (reading 'x')"); await sleep(10);
+   ok('fejl fra appen giver en kort dansk besked', A.toast() === 'Noget gik galt. Prøv igen, eller luk og åbn appen.', A.toast());
+   const saved = JSON.parse(A.w.localStorage.getItem('babysovn:lastError') || 'null');
+   ok('fejlen gemmes på telefonen med tid, tekst og sted', saved && saved.msg.includes('reading') && saved.where.includes('/js/actions.js') && Math.abs(saved.t - Date.now()) < 5000, JSON.stringify(saved));
+   A.click('.tabs [data-v="now"]'); await sleep(10); A.click('.tabs [data-v="settings"]'); await sleep(10);
+   ok('den seneste fejl står nederst i Indstillinger', (A.d.querySelector('.errline') || {}).textContent?.includes('Seneste fejl') && A.d.querySelector('.errline').textContent.includes('reading'));
+   fire(A.w.location.origin + '/js/actions.js', 'anden fejl'); await sleep(10);
+   ok('højst én besked hvert 30. sekund, men den nyeste fejl gemmes', JSON.parse(A.w.localStorage.getItem('babysovn:lastError')).msg === 'anden fejl'); }
  done();
 })().catch(e => { console.log('EXC', e.stack); process.exit(1); });

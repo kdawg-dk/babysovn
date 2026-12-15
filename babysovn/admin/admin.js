@@ -72,7 +72,7 @@ function draw() {
     const last = Math.max(0, ...devs.map(([, d]) => d.lastSeen || 0));
     return `<div class="item"><span class="code">${esc(fmtCode(f.fid))}</span><span class="tag">${esc((f.settings && f.settings.name) || 'uden navn')}</span>
       <p class="sub">Oprettet ${fmtDate(f.createdAt)} · ${origin} · sidst aktiv ${fmtDate(last)}</p>
-      ${devs.map(([uid, d]) => `<div class="dev"><span>${esc(d.os || 'Enhed')} · ${esc(d.app || '')} · sidst set ${fmtDate(d.lastSeen)}</span><button class="danger" data-dev="${esc(f.fid)}|${esc(uid)}">Fjern</button></div>`).join('') || '<p class="sub">Ingen enheder.</p>'}
+      ${devs.map(([uid, d]) => `<div class="dev"><span>${esc(d.os || 'Enhed')} · ${esc(d.app || '')} · sidst set ${fmtDate(d.lastSeen)}</span><button class="danger" data-dev="${esc(f.fid)}|${esc(uid)}">Fjern fra listen</button></div>`).join('') || '<p class="sub">Ingen enheder.</p>'}
       <p class="row" style="margin:6px 0 0"><button class="danger" data-del="${esc(f.fid)}">Slet familie</button></p></div>`;
   };
   $('families').innerHTML = families.filter(f => !f.closed).map(famHtml).join('') || '<p class="sub">Ingen familier.</p>';
@@ -125,7 +125,7 @@ async function deleteFamily(fid) {
   }
 }
 async function removeDevice(fid, uid) {
-  if (!confirm('Fjern enheden fra familien? Telefonen mister adgangen og skal forbindes igen med familiekoden.')) return;
+  if (!confirm('Fjern enheden fra listen?\n\nEn telefon, der stadig har familiekoden, forbinder sig selv igen, næste gang appen åbnes. Skal den lukkes ude, skal familien skifte kode (Indstillinger → Forbundne enheder → Skift familiekode).')) return;
   try {
     await fs.updateDoc(fs.doc(db, 'families', fid), { members: fs.arrayRemove(uid), [`devices.${uid}`]: fs.deleteField() });
     await load();

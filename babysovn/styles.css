@@ -19,6 +19,41 @@
 
 /* ==================== 1. Farver, temaer og grundlag ==================== */
 
+/* Skrifttyperne ligger i appen (fonts/, SIL Open Font License), så intet hentes fra Google, og de virker uden net.
+   Kun latinske tegn (inkl. æøå) og latin-ext; Fraunces med optisk størrelse (opsz) og vægt. */
+@font-face {
+  font-family: "Figtree";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 300 900;
+  src: url(fonts/figtree-latin-wght-normal.woff2) format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Figtree";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 300 900;
+  src: url(fonts/figtree-latin-ext-wght-normal.woff2) format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Fraunces";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(fonts/fraunces-latin-opsz-normal.woff2) format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Fraunces";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(fonts/fraunces-latin-ext-opsz-normal.woff2) format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
 :root {
   --selfq: #7ccbff; /* faldt selv til ro (kort): lyseblå på søvnlinjen i begge temaer */
   /* Skovgrønt tema. Farverne har faste betydninger: grøn = søvn, lav = vågen om dagen,
@@ -1045,7 +1080,7 @@ textarea {
 
 /* ---------- Forslag til lur og puttetid ---------- */
 .fcline .chev { color: var(--muted); }
-.cutw { color: var(--feed-ring); font-weight: 600; }
+.cutw { color: var(--feed-ink); font-weight: 600; } /* tekstfarven for honning (kontrast mindst 4,5:1) */
 
 /* ---------- Faldt selv til ro ---------- */
 .selfc { color: var(--accent, var(--nap)); font-weight: 400; }
@@ -1252,10 +1287,18 @@ textarea {
 .sheet .card > h2:first-of-type {
   touch-action: none;
 }
+/* Overskriften får fokus, når arket åbnes (skærmlæsere); ingen synlig ramme om den */
+.sheet [role="dialog"] h2[tabindex="-1"]:focus,
+.sheet [role="dialog"] h1[tabindex="-1"]:focus {
+  outline: none;
+}
 .appver {
   text-align: center;
   margin: 22px 0 4px;
-  opacity: 0.75;
+}
+.appver.errline {
+  margin-top: 2px;
+  font-size: 0.78rem;
 }
 .appver .link {
   padding: 0;
@@ -1472,7 +1515,8 @@ textarea {
   color: var(--muted);
   font-size: 0.92rem;
 }
-h3.grp:first-of-type {
+h3.grp:first-of-type,
+h2.grp:first-of-type {
   margin-top: 6px;
 }
 
@@ -2253,14 +2297,10 @@ body.onboarding .tabs {
 .nudge:disabled {
   opacity: 0.45;
 }
-.wk {
-  border-top: 1px solid var(--line);
-  padding-top: 10px;
-  margin-top: 12px;
-}
 
-/* Berøring: vandrette swipes tilhører appen (skift dag); lodret rulning og zoom virker som normalt.
-   Uden dette overtager telefonen bevægelsen og afbryder den, før appen ser swipet. */
+/* Berøring: vandrette swipes tilhører appen (skift dag); lodret rulning virker som normalt.
+   Uden dette overtager telefonen bevægelsen og afbryder den, før appen ser swipet.
+   (Zoom er slået fra med vilje i index.html, så appen opfører sig som en app og ikke som en hjemmeside.) */
 #view {
   touch-action: pan-y pinch-zoom;
 }

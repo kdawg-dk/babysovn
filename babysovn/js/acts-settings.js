@@ -5,7 +5,9 @@ import { histBack, histGo, histSince, histUndo, openHistorySheet } from './histo
 import { appUrl } from './plans.js';
 import { openBackupSheet, openDevSheet, openFamSheet, openRotateSheet, openUrlSheet } from './screen-settings.js';
 import { rt, S, ui } from './state.js';
-import { createFamily, joinFamily, leave, removeDevice, rotateCode } from './sync.js';
+import { removeDevice } from './devices.js';
+import { createFamily, joinFamily, rotateCode } from './family.js';
+import { leave } from './sync.js';
 import { fmtCode } from './util.js';
 import { showMsg } from './views.js';
 

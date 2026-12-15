@@ -114,6 +114,37 @@ export function sleepRuleText(set = S.settings) {
   return cap(parts.join(' og ')) + ' tæller som søvn.';
 }
 export const sheet = document.getElementById('sheet');
+// Tilgængelighed for alle ark: arket er en modal dialog (aria-modal), fokus flyttes til arkets overskrift, når det
+// åbnes (så en skærmlæser starter dér), og tilbage til knappen, der åbnede det, når det lukkes. Et felt, som arket
+// selv giver fokus (fx noten), får lov at beholde det.
+let sheetOpener = null;
+function sheetA11y() {
+  const card = sheet.querySelector('[role="dialog"]');
+  if (card) {
+    card.setAttribute('aria-modal', 'true');
+    // Et ark uden knapper eller felter (fx "Hvorfor?") skal stadig kunne rulles med tastaturet
+    if (!card.querySelector('button, a[href], input, select, textarea, [tabindex="0"]')) card.setAttribute('tabindex', '0');
+  }
+  setTimeout(() => {
+    if (sheet.hidden || sheet.contains(document.activeElement)) return;
+    const h = sheet.querySelector('[role="dialog"] h2, [role="dialog"] h1');
+    if (!h) return;
+    h.setAttribute('tabindex', '-1');
+    h.focus({ preventScroll: true });
+  }, 0);
+}
+new MutationObserver(muts => {
+  const toggled = muts.some(m => m.type === 'attributes');
+  if (toggled && sheet.hidden) {
+    const o = sheetOpener;
+    sheetOpener = null;
+    if (o && o.isConnected && !sheet.contains(o)) o.focus({ preventScroll: true });
+    return;
+  }
+  if (sheet.hidden) return;
+  if (toggled && !sheet.contains(document.activeElement)) sheetOpener = document.activeElement;
+  sheetA11y();
+}).observe(sheet, { attributes: true, attributeFilter: ['hidden'], childList: true });
 
 /* ---------- Boble ved tryk på tidslinjen ---------- */
 // Finder det, der ligger på tidspunktet t på dagen k: opvågning, søvn eller vågentid.

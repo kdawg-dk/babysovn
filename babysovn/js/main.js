@@ -1,6 +1,8 @@
 // Appens start: samler handlingerne (js/acts-*.js), lytter på tryk og felter og starter synkroniseringen.
+import './errors.js'; // først, så fejl under resten af opstarten også fanges
 import { DAYS_ACTS } from './acts-days.js';
-import { watchOnline } from './sync.js';
+import { modifyDay, saveSettings } from './days-store.js';
+import { ensureRange, initFirebase, watchOnline } from './sync.js';
 import { EDITOR_ACTS } from './acts-editor.js';
 import { INSIGHTS_ACTS } from './acts-insights.js';
 import { NOW_ACTS } from './acts-now.js';
@@ -12,7 +14,6 @@ import { render } from './bus.js';
 import { renderEditor, renderWake, suggestSessionEnd, suggestWakeEnd, syncEd, syncWake, toggleWakeFeed, toggleWakeSelf } from './editor.js';
 import { LS_THEME, S, ctx, rt, ui } from './state.js';
 import { classify } from './stats.js';
-import { ensureRange, initFirebase, modifyDay, saveSettings } from './sync.js';
 import { LS_HAPTIC, addDays, haptic, todayKey } from './util.js';
 import { applyTheme, hideBubble } from './views.js';
 

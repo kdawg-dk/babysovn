@@ -2,7 +2,8 @@
 import { render } from './bus.js';
 import { isOpen, toggleOpen } from './lists.js';
 import { findSession, S, ui } from './state.js';
-import { ensureRange, modifyDay } from './sync.js';
+import { modifyDay } from './days-store.js';
+import { ensureRange } from './sync.js';
 import { addDays, todayKey } from './util.js';
 
 export const DAYS_ACTS = {

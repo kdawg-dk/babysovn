@@ -115,6 +115,22 @@ til deres længde. Rammerne gælder stadig (korteste/længste vindue, sidste vin
 tidligst/senest); kan målet ikke nås inden for dem, vælges det tætteste, og "Derfor" siger hvorfor.
 Står den på Fra, regner forslaget præcis som før.
 
+## Version 91: rettelser efter kodegennemgangen
+- "Skift familiekode" tager nu putteritual, trøsteplan og ændringshistorik med til den nye kode, og den gamle kode
+  ryddes helt (også historik og planer).
+- Dobbeltregistreringer, der lægges sammen, beholder "udeladt fra tallene".
+- Service workeren gemmer aldrig adminpanelet som appens forside (før kunne appen vise adminpanelet uden net,
+  efter et besøg på /admin/ på samme telefon).
+- "Fjern enhed" hedder nu "Fjern fra listen" i adminpanelet, og teksterne siger, at kun "Skift familiekode" lukker en
+  telefon ude.
+- Sikkerheds-headers i `_headers` (ingen indlejring i fremmede sider, nosniff, referrer, permissions, HSTS).
+- Skrifttyperne (Figtree og Fraunces) ligger i appen: ingen forespørgsler til Google, og de virker uden net.
+- Fejl, som ingen fanger, giver en kort besked, og den seneste fejl står nederst i Indstillinger (til fejlfinding).
+- Tilgængelighed: ark er modale dialoger med fokus på overskriften, gruppeoverskrifter i Indstillinger er h2,
+  versionsteksten og "væk ham" har tilstrækkelig kontrast.
+- Bevidste valg: zoom er stadig slået fra (appen skal opføre sig som en app), og bevægelsen i cirklen vises også,
+  når telefonen har "reducer bevægelse" slået til.
+
 Cloudflare udgiver automatisk, når en ny version skubbes til GitHub (`main`).
 
 ## Dobbeltregistreringer

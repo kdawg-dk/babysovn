@@ -1,4 +1,5 @@
 // Fanen Indstillinger og dens ark: barn og nat, dagsrytme, skærm, familie, enheder og sikkerhedskopi.
+import { lastError } from './errors.js';
 import { RHYTHM_DEF, typicalAwake } from './forecast.js';
 import { PLANS, appUrl, planSteps } from './plans.js';
 import { ctx, S, rt, ui } from './state.js';
@@ -20,6 +21,13 @@ function awakeHint() {
     typ = null;
   }
   return typ ? `i alt om dagen · typisk ${fmtDur(Math.round(typ / (5 * MIN)) * 5 * MIN)}` : 'i alt om dagen';
+}
+// Den seneste fejl på denne telefon (til fejlfinding), lige under versionsnummeret.
+function errLine() {
+  const e = lastError();
+  if (!e) return '';
+  const d = new Date(e.t);
+  return `<p class="sub small appver errline">Seneste fejl ${d.getDate()}/${d.getMonth() + 1} kl. ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}: ${esc(e.msg)}</p>`;
 }
 export function renderSettings() {
   const r = { ...RHYTHM_DEF, ...S.settings };
@@ -45,7 +53,7 @@ export function renderSettings() {
     `kl. ${fmtMin(hm(s.nightTo) - m)}`, // klokkeslæt direkte (også rigtigt på dage med 23 eller 25 timer)
   ]);
   return `<h1>Indstillinger</h1>
-  <h3 class="grp mt-18">Barn og nat</h3>
+  <h2 class="grp mt-18">Barn og nat</h2>
   <div class="card setcard">
     <label class="srow"><span>Navn</span><input id="setName" value="${esc(s.name)}" placeholder="Fx Vincent" autocomplete="off"></label>
     <label class="srow"><span>Fødselsdato<small class="shint">til anbefalet søvn i Indsigt</small></span><input type="date" id="setBirth" value="${esc(s.birthDate || '')}" max="${todayKey()}"></label>
@@ -60,7 +68,7 @@ export function renderSettings() {
     <label class="srow"><span>Amning om natten<small class="shint">tæller som søvn</small></span><span class="sctl end"><input type="checkbox" class="switch" id="setFeedSleep" ${s.feedAsSleep !== false ? 'checked' : ''}></span></label>
   </div>
   <p class="sub small setnote">Reglerne bruges kun, når søvn og vågentid regnes ud. Alle opvågninger og amninger gemmes, som de er registreret.</p>
-    <h3 class="grp mt-18">Dagsrytme</h3>
+    <h2 class="grp mt-18">Dagsrytme</h2>
     <div class="card setcard">
     <label class="srow"><span>Tilsigtet vågentid<small class="shint">${awakeHint()}</small></span><select id="setAwakeT">${opt([[0, 'Fra'], ...rangeSteps(480, 780, 15).map(m => [m, fmtDur(m * MIN)])], r.awakeTarget || 0)}</select></label>
     <label class="srow"><span>Putning tidligst</span><input type="time" id="setBedE" value="${esc(r.bedEarly)}"></label>
@@ -73,13 +81,13 @@ export function renderSettings() {
     <label class="srow"><span>Korteste lur<small class="shint">hvis vi vækker ham</small></span><select id="setMinNap">${opt(rangeSteps(15, 60, 5).map(m => [m, fmtDur(m * MIN)]), r.minNap)}</select></label>
     </div>
     ${ageGuide(s.birthDate)}
-  <h3 class="grp">Planer</h3>
+  <h2 class="grp">Planer</h2>
   <div class="card setcard">${['ritual', 'comfort'].map(k => `<button class="srow" data-act="planOpen" data-v="${k}"><span>${PLANS[k].title}</span><span class="srow-r muted">${planSteps(k).length ? `${planSteps(k).length} trin` : 'Ikke oprettet'} <span class="chev">›</span></span></button>`).join('')}</div>
-  <h3 class="grp">Skærm</h3>
+  <h2 class="grp">Skærm</h2>
   <div class="card setcard"><label class="srow"><span>Mørk skærm</span><select id="setTheme">${opt(THEMES, tp)}</select></label>
     <label class="srow"><span>Vibration ved tryk</span><span class="sctl end"><input type="checkbox" class="switch" id="setHaptic" ${hapticsOn() ? 'checked' : ''}></span></label></div>
   <p class="sub small setnote">Gælder kun denne telefon.</p>
-  <h3 class="grp">Familie og enheder</h3>
+  <h2 class="grp">Familie og enheder</h2>
   <div class="card setcard">
     <button class="srow" data-act="famSheet"><span>Familiekode</span><span class="srow-r muted">${fmtCode(S.fid)} <span class="chev">›</span></span></button>
     <button class="srow" data-act="urlSheet"><span>App-adresse</span><span class="srow-r muted">${esc(
@@ -89,11 +97,11 @@ export function renderSettings() {
     )} <span class="chev">›</span></span></button>
     <button class="srow" data-act="devSheet"><span>Forbundne enheder</span><span class="srow-r muted">${nDev || ''} <span class="chev">›</span></span></button>
   </div>
-  <h3 class="grp">Data</h3>
+  <h2 class="grp">Data</h2>
   <div class="card setcard"><button class="srow" data-act="backupSheet"><span>Sikkerhedskopi</span><span class="srow-r muted">${lastBackupShort()} <span class="chev">›</span></span></button><button class="srow" data-act="histSheet"><span>Seneste ændringer<small class="shint">gendan, hvis noget er slettet ved en fejl</small></span><span class="srow-r muted"><span class="chev">›</span></span></button></div>
   <div class="section"><button class="btn danger block" data-act="leave">${ui.leaveArm ? 'Tryk igen for at fjerne denne telefon' : 'Fjern denne telefon fra familien'}</button>
   <p class="sub small">Data bliver liggende og kan hentes igen med familiekoden.</p></div>
-  <p class="sub small appver">Babysøvn version ${self.BABYSOVN_VERSION ?? '?'}${ui.updateReady ? ` · <button class="link small" data-act="reload">Ny version er hentet · Genindlæs</button>` : ''}</p>`;
+  <p class="sub small appver">Babysøvn version ${self.BABYSOVN_VERSION ?? '?'}${ui.updateReady ? ` · <button class="link small" data-act="reload">Ny version er hentet · Genindlæs</button>` : ''}</p>${errLine()}`;
 }
 export function sheetOpen(kind, label, inner) {
   rt.sheetKind = kind;
@@ -148,7 +156,7 @@ function devicesCard() {
     })
     .join('');
   return `<h2>Forbundne enheder <span class="grp-m">· ${ids.length}</span></h2>${rows}
-    <p class="sub small mt-10 mr-0 mb-0 ml-0">Hver telefon, og hver browser på en telefon, tæller som én enhed. Gamle enheder, der ikke har været aktive i 30 dage, kan fjernes.</p>
+    <p class="sub small mt-10 mr-0 mb-0 ml-0">Hver telefon, og hver browser på en telefon, tæller som én enhed. Enheder, der ikke har været aktive i 30 dage, kan fjernes fra listen. En telefon, der stadig har koden, kommer selv tilbage næste gang, den åbner appen. Skal en telefon lukkes ude, så skift familiekode.</p>
     <button class="btn ghost block mt-12" data-act="rotateAsk">Skift familiekode</button>`;
 }
 export function openRotateSheet(state) {

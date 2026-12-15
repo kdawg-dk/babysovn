@@ -6,7 +6,7 @@ import { fitWakings, sessionError, wakeError, wakeSheetFlags } from './editor-ru
 import { confirmHTML, editorHTML, wakeHTML } from './editor-view.js';
 import { allSessions, ctx, findSession, rt } from './state.js';
 import { typicalSpans } from './stats.js';
-import { modifyDay } from './sync.js';
+import { modifyDay } from './days-store.js';
 import { MIN, clone, fmtDur, fmtTime, keyOf, round5, uid } from './util.js';
 import { sheet, showMsg, showToast } from './views.js';
 

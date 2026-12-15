@@ -5,7 +5,8 @@ import { closeEditor } from './editor.js';
 import { restorePlan } from './history.js';
 import { sheetOpen } from './screen-settings.js';
 import { S, rt } from './state.js';
-import { loadHistory, restoreDays } from './sync.js';
+import { restoreDays } from './days-store.js';
+import { loadHistory } from './history-store.js';
 import { dayLabel, esc, fmtTime, keyOf } from './util.js';
 import { showMsg } from './views.js';
 

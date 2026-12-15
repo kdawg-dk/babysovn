@@ -1,6 +1,6 @@
 import { openWaking } from './model.js';
 import { S, ctx, rt } from './state.js';
-import { savePlan } from './sync.js';
+import { savePlan } from './days-store.js';
 import { HOUR, esc, hm, median, tod, todayKey } from './util.js';
 import { sheet, showMsg } from './views.js';
 

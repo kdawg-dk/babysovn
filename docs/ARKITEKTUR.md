@@ -4,15 +4,19 @@ En lille PWA uden framework og uden byggetrin: ES-moduler i `js/`, én `styles.c
 Data deles i familien via Firebase (Firestore). Alt kan uploades som det er til Cloudflare Pages.
 
 ## Dataflow
-1. `sync.js` henter og lytter på familiens data og lægger dem i `S` (state.js). **Kun sync.js ændrer `S`.**
-2. Ændringer laves af handlinger (`js/acts-*.js` → `actions.js`/`editor.js` osv.), som gemmer via `sync.js`
-   (Firestore-transaktioner, så to telefoner kan ændre samtidig).
+1. `sync.js` henter og lytter på familiens data og lægger dem i `S` (state.js). **Kun datalaget ændrer `S`**
+   (`sync.js` og modulerne under "Datalag" nedenfor).
+2. Ændringer laves af handlinger (`js/acts-*.js` → `actions.js`/`editor.js` osv.), som gemmer via `days-store.js`
+   (`modifyDay`: Firestore-transaktioner, så to telefoner kan ændre samtidig).
 3. Når data eller skærmens tilstand ændres, kaldes `render()` (bus.js) → `render.js` tegner den aktuelle skærm.
 4. Beregninger er rene funktioner uden browser: `model.js` → `metrics.js`/`stats.js` → `forecast.js`. De kan testes i Node.
 
 ## Adgang
 - Nye familier kræver en invitation (`invites/{kode}`), som bruges i samme skrivning, som opretter familien
-  (`createFamily` i sync.js). "Skift familiekode" er tilladt for medlemmer (`rotatedFrom`).
+  (`createFamily` i family.js). "Skift familiekode" er tilladt for medlemmer (`rotatedFrom`); dage, planer og historik
+  kopieres, og den gamle kode lukkes og ryddes (`cleanup.js`).
+- "Fjern enhed" fjerner kun en enhed fra listen: en telefon med koden forbinder sig selv igen (`rejoin` i sync.js).
+  Kun "Skift familiekode" lukker en telefon ude. Teksterne i appen og adminpanelet siger det samme.
 - Admin er én Google-konto i `firestore.rules` (`isAdmin`). Admin kan liste familier og invitationer, fjerne enheder og
   slette familier, men ikke læse søvndata (dagene slettes efter dato uden at blive læst).
 
@@ -22,7 +26,7 @@ Data deles i familien via Firebase (Firestore). Alt kan uploades som det er til 
 - Gendannelse sætter dagen tilbage til `before` via `modifyDay` og gemmes derfor selv i historikken.
 
 ## Tilstand
-- `S` – familiens data (dage, indstillinger, planer, enheder). Kun `sync.js` skriver.
+- `S` – familiens data (dage, indstillinger, planer, enheder). Kun datalaget skriver.
 - `rt` – skærmens tilstand (åbent ark, valgt dag, redigering). Skrives af handlinger og ark.
 - `ui` – valg på denne telefon (periode, tema, vibration), gemt i localStorage.
 
@@ -30,16 +34,22 @@ Data deles i familien via Firebase (Firestore). Alt kan uploades som det er til 
 | Lag | Moduler |
 |---|---|
 | Grundlag | `version.js`, `util.js`, `bus.js`, `state.js` |
-| Data og synkronisering | `sync.js` (gemmer også hver ændring i historikken), `history.js` (tekst, oprydning og gendan-plan, rene), `history-sheet.js` (arket Seneste ændringer), `adjust.js`, `backup.js` (CSV, rene funktioner), `backup-ui.js` |
+| Datalag (Firebase) | `fb.js` (den fælles forbindelse), `sync.js` (opstart, login, lyttere, genforbindelse, forlad), `day-doc.js` (en dag i databasen), `days-store.js` (`modifyDay`, gendan, indstillinger, planer), `history-store.js` (ændringshistorikken), `devices.js`, `family.js` (opret, deltag, skift kode), `cleanup.js` (luk gammel kode), `backup-store.js`, `dedupe.js` (dobbeltregistreringer) |
+| Data, rene og ark | `history.js` (tekst, oprydning og gendan-plan, rene), `history-sheet.js` (arket Seneste ændringer), `adjust.js`, `backup.js` (CSV, rene funktioner), `backup-ui.js` |
 | Beregninger (rene) | `model.js`, `metrics.js`, `stats.js`, `forecast.js` |
 | Skærme | `render.js`, `screen-now.js`, `screen-days.js`, `screen-insights.js`, `screen-settings.js`, `screen-start.js`, `tiles.js`, `lists.js`, `views.js` |
 | Ark og vælgere | `editor.js` (tilstand og handlinger), `editor-rules.js` (regler, rene), `editor-view.js` (arkenes HTML), `picker.js`, `plans.js`, `forecast-sheet.js` |
 | Handlinger | `main.js` (samler), `acts-now.js`, `acts-editor.js`, `acts-days.js`, `acts-insights.js`, `acts-settings.js`, `acts-plans.js`, `actions.js` |
 | Rapport | `report.js` (CSV, gem/del, udskrift), `report-html.js` (rapporten), `report-opts.js` |
 | Bevægelse | `gestures.js`, `orbmotion.js`, `back.js` |
+| Fejl | `errors.js` (fejl, som ingen fanger: kort besked og den seneste fejl nederst i Indstillinger) |
 | Adminpanel (separat side) | `admin/index.html`, `admin/admin.js` – eget Firebase-login (Google), ikke en del af appens offline-cache |
 
-Hver fil starter med én linje om, hvad den indeholder.
+Hver fil starter med én linje om, hvad den indeholder. Modulerne har ingen kredsløb (ingen fil importerer, direkte eller
+indirekte, sig selv).
+
+Alle ark (`#sheet`) er modale dialoger: `views.js` sætter `aria-modal`, giver overskriften fokus ved åbning og sender
+fokus tilbage ved lukning. Skrifttyperne ligger i `fonts/` (ingen Google Fonts). Sikkerheds-headers står i `_headers`.
 
 ## Sådan tilføjer man …
 - **En knap/handling:** giv elementet `data-act="navn"` og læg funktionen i det områdes `js/acts-*.js`.
