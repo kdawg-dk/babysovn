@@ -1,6 +1,6 @@
 rules_version = '2';
 // Babysøvn – sikkerhedsregler for Firestore. Indsættes under Firebase → Firestore Database → Rules.
-// HUSK: skriv din egen Google-adresse i isAdmin() nedenfor.
+// Admin-adresse står i isAdmin() nedenfor.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
@@ -8,7 +8,7 @@ service cloud.firestore {
     function isAdmin() {
       return signedIn()
         && request.auth.token.email_verified == true
-        && request.auth.token.email in ['DIN-GMAIL@gmail.com'];
+        && request.auth.token.email in ['kirill.kongstad@gmail.com'];
     }
     function fam(fid) { return /databases/$(database)/documents/families/$(fid); }
     function inv(code) { return /databases/$(database)/documents/invites/$(code); }
