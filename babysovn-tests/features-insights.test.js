@@ -189,5 +189,29 @@ async function scenario(name) {
    A.click('.tabs [data-v="days"]'); await sleep(10); A.click(`[data-act="openDay"][data-k="${key(Y)}"]`); await sleep(10);
    if (!$$(A, '.wrow').length) { const f = $$(A, '.foldline').find(x => /opvågning/.test(tx(x))); if (f) { f.click(); await sleep(10); } }
    ok('"Fra": alle tre tæller igen, og intet er lyseblå (heller ikke i listen)', /^3 opvågninger\b/.test(fold()) && !$$(A, 'rect.b-tick-s').length && !$$(A, '.wrow.s').length, fold()); }
+ console.log('AR. Forslag: samlet vågentid indtil nu, forventet for hele dagen og typisk');
+ { reset(); const { A, code } = await family('Vincent'); const b = new Date(); b.setHours(0,0,0,0); const T = b.getTime();
+   const dur = t => { const m = /(?:(\d+) t)?\s*(?:(\d+) min)?/.exec(t); return ((+m[1] || 0) * 60 + (+m[2] || 0)); };
+   setSettings(code, { nightFrom: '19:00', nightTo: '07:00' });
+   // 6 hele dage: op 07:00, lur 12:00–14:00, putning 19:30 → vågen 12 t 30 min − 2 t = 10 t 30 min
+   for (let i = 6; i >= 1; i--) { const D = wallAt(T, -24 * i); put(code, 'n' + i, 'night', wallAt(D, -4.5), wallAt(D, 7), []); put(code, 'a' + i, 'nap', wallAt(D, 12), wallAt(D, 14), []); }
+   put(code, 'n0', 'night', wallAt(T, -4.5), wallAt(T, 7), []);
+   // I dag: lur 09:30–11:00 med 20 min vågen midt i (over grænsen på 15 min) → 70 min søvn. Klokken er 13:00.
+   put(code, 'a0', 'nap', wallAt(T, 9.5), wallAt(T, 11), [{ start: wallAt(T, 10), end: wallAt(T, 10, 20) }]);
+   await flush(); A.click('.tabs [data-v="now"]'); await sleep(20); A.click('.fcline'); await sleep(10);
+   const cells = $$(A, '#sheet .fcawake > div').map(tx);
+   ok('to felter: "Vågen indtil nu" og "Vågen i dag i alt"', cells.length === 2 && cells[0].startsWith('Vågen indtil nu') && cells[1].startsWith('Vågen i dag i alt') && cells[1].includes('forventet til putning'), cells.join(' | '));
+   ok('indtil nu: 07:00–13:00 minus 70 min lur-søvn = 4 t 50 min', tx($$(A, '#sheet .fca-v')[0]) === '4 t 50 min', tx($$(A, '#sheet .fca-v')[0]));
+   const gaps = $$(A, '#sheet .fcgap .fcgl b').map(x => dur(tx(x))), total = dur(tx($$(A, '#sheet .fca-v')[1]));
+   ok('i alt = vågenvinduerne på skinnen + de 20 min vågen i luren', total === gaps.reduce((a, x) => a + x, 0) + 20, `${total} vs ${gaps.join('+')}+20`);
+   ok('typisk 10 t 30 min de seneste 14 dage, med forskel til i dag', tx(A.d.querySelector('#sheet .fca-typ')).startsWith('Typisk 10 t 30 min de seneste 14 dage · i dag ') && /(mere|mindre) end typisk|som typisk/.test(tx(A.d.querySelector('#sheet .fca-typ'))), tx(A.d.querySelector('#sheet .fca-typ')));
+   const html = A.d.getElementById('sheet').innerHTML;
+   ok('vågentiden står lige under konklusionen og over planen', html.indexOf('fcawake') > html.indexOf('fc-sum') && html.indexOf('fcawake') < html.indexOf('fcplan'));
+   // Lur i gang: indtil nu tæller ikke luren; i alt trækker resten af luren fra
+   put(code, 'a1x', 'nap', wallAt(T, 12, 30), null, []); await flush(); A.click('[data-act="edClose"]'); await sleep(5); A.click('.fcline'); await sleep(10);
+   ok('lur i gang siden 12:30: indtil nu = 07:00–12:30 minus 70 min = 4 t 20 min', tx($$(A, '#sheet .fca-v')[0]) === '4 t 20 min', tx($$(A, '#sheet .fca-v')[0]));
+   const gaps2 = $$(A, '#sheet .fcgap .fcgl b').map(x => dur(tx(x))), total2 = dur(tx($$(A, '#sheet .fca-v')[1]));
+   ok('lur i gang: i alt = vågenvinduerne + 20 min', total2 === gaps2.reduce((a, x) => a + x, 0) + 20, `${total2} vs ${gaps2.join('+')}+20`);
+   A.click('[data-act="edClose"]'); }
  done();
 })().catch(e => { console.log('EXC', e.stack); process.exit(1); });

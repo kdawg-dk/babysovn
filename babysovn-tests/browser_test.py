@@ -584,6 +584,50 @@ with sync_playwright() as pw:
     p.wait_for_timeout(400)
     ok('kopien er væk bagefter, ingen fejl', p.evaluate("!document.querySelector('.sheet-ghost')") and not errs, errs)
     ctx.close()
+    print('20. Seneste ændringer: knapperne for 5 min … 1 time passer og er centreret')
+    for wid in (340, 390, 412):
+        ctx, p, errs = page(b, base, seed('sleep'), scheme='light')
+        p.set_viewport_size({'width': wid, 'height': 844})
+        p.goto(base + '/index.html'); p.wait_for_selector('.orb'); p.wait_for_timeout(300)
+        p.click('.tabs [data-v="settings"]'); p.wait_for_timeout(150)
+        p.click('[data-act="histSheet"]'); p.wait_for_timeout(500)
+        r = p.evaluate("""(() => { const row = document.querySelector('#sheet .chiprow.since'), card = row.closest('.card');
+          const cr = card.getBoundingClientRect(), rr = row.getBoundingClientRect(), pad = parseFloat(getComputedStyle(card).paddingRight);
+          return { n: row.children.length, inside: rr.left >= cr.left - 0.5 && rr.right <= cr.right - pad + 0.5,
+            chips: [...row.children].map(c => { const b = c.getBoundingClientRect(), rg = document.createRange(); rg.selectNodeContents(c); const t = rg.getBoundingClientRect();
+              return { txt: c.textContent, fits: c.scrollWidth <= c.clientWidth && t.left >= b.left && t.right <= b.right, off: Math.abs((t.left + t.right) / 2 - (b.left + b.right) / 2), w: Math.round(b.width) }; }) }; })()""")
+        ok(f'{wid}px: fem knapper på én række inden for arket', r['n'] == 5 and r['inside'], r)
+        ok(f'{wid}px: al tekst er synlig i knappen', all(c['fits'] for c in r['chips']), r['chips'])
+        ok(f'{wid}px: teksten står midt i knappen', all(c['off'] < 1.5 for c in r['chips']), r['chips'])
+        ok(f'{wid}px: knapperne er lige brede', max(c['w'] for c in r['chips']) - min(c['w'] for c in r['chips']) <= 1, r['chips'])
+        if wid == 412: p.screenshot(path=os.path.join(HERE, 'screenshots', 'seneste_aendringer.png'))
+        ok(f'{wid}px: ingen fejl', not errs, errs)
+        ctx.close()
+    print('21. Forslag: felterne med vågentid passer på smalle og brede skærme')
+    def seed_day():
+        now = time.time() * 1000; F = 'families/TESTTESTTEST'
+        docs = {F: {'members': ['u1'], 'settings': {'name': 'Vincent', 'nightFrom': hhmm(now + 6 * H), 'nightTo': hhmm(now - 6 * H)}}}
+        def put(i, typ, st, en):
+            k = key(st); d = docs.setdefault(F + '/days/' + k, {'date': k, 'sessions': {}}); d['sessions'][i] = {'type': typ, 'start': st, 'end': en, 'wakings': []}
+        for i in range(0, 7):
+            w = now - i * 24 * H - 5 * H
+            put(f'n{i}', 'night', w - 11.5 * H, w)
+            if i: put(f'a{i}', 'nap', w + 5 * H, w + 7 * H)
+        put('a0', 'nap', now - 3 * H, now - 1.5 * H)
+        return docs
+    for wid in (340, 412):
+        ctx, p, errs = page(b, base, seed_day(), scheme='light')
+        p.set_viewport_size({'width': wid, 'height': 900})
+        p.goto(base + '/index.html'); p.wait_for_selector('.orb'); p.wait_for_timeout(300)
+        p.click('.fcline'); p.wait_for_timeout(500)
+        r = p.evaluate("""(() => { const box = document.querySelector('#sheet .fcawake'); if (!box) return null; const bb = box.getBoundingClientRect();
+          return { cells: [...box.children].map(c => { const b = c.getBoundingClientRect(); return { txt: c.textContent.replace(/\\s+/g, ' ').trim(), w: Math.round(b.width), top: Math.round(b.top), clip: c.scrollWidth > c.clientWidth + 0.5 || [...c.children].some(x => x.scrollWidth > x.clientWidth + 0.5) }; }),
+            inside: bb.right <= document.querySelector('#sheet .card').getBoundingClientRect().right }; })()""")
+        ok(f'{wid}px: to felter side om side, lige brede', r and len(r['cells']) == 2 and r['cells'][0]['top'] == r['cells'][1]['top'] and abs(r['cells'][0]['w'] - r['cells'][1]['w']) <= 1, r)
+        ok(f'{wid}px: intet afskåret og inden for arket', r and r['inside'] and not any(c['clip'] for c in r['cells']), r)
+        p.screenshot(path=os.path.join(HERE, 'screenshots', f'forslag_vaagentid_{wid}.png'), full_page=False)
+        ok(f'{wid}px: ingen fejl', not errs, errs)
+        ctx.close()
     b.close()
 srv.shutdown(); shutil.rmtree(tmp)
 print(f'\n{"Alle browsertests OK" if not fails else str(fails) + " FEJL"}')

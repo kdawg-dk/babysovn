@@ -65,7 +65,7 @@ function drawHistory() {
     <p class="sub small m-0">Ændringer de seneste 7 dage fra alle telefoner. Gendan en dag, som den var før en ændring.</p>
     ${rt.histErr ? '<p class="err minh-0">Ændringer kan ikke gemmes eller hentes. Opdatér sikkerhedsreglerne i Firebase (se vejledningen).</p>' : ''}
     <p class="sub small mt-12 mr-0 mb-0 ml-0">Gendan alt, som det var for:</p>
-    <div class="chiprow">${SINCE.map(m => `<button class="chip" data-act="histSince" data-v="${m}">${m < 60 ? `${m} min` : '1 time'}</button>`).join('')}</div>
+    <div class="chiprow since">${SINCE.map(m => `<button class="chip" data-act="histSince" data-v="${m}">${m < 60 ? `${m} min` : '1 time'}</button>`).join('')}</div>
     <div class="hwrap">${listHTML(h)}</div>`,
   );
 }

@@ -102,6 +102,13 @@ siger, hvad der fjernes. Knappen virker først efter et øjeblik, så et dobbelt
 i `isAdmin`) og tryk **Publish**. De nye regler tillader historikken (`history`). Uden dem virker appen som før, men
 ændringerne gemmes ikke, og arket viser en besked om det.
 
+## Vågentid i forslaget (fra version 89)
+"Forslag til lur og puttetid" viser **Vågen indtil nu** og **Vågen i dag i alt** (forventet fra op for dagen til
+putning med planen), og hvad der er typisk de seneste 14 dage. Det regnes som "Vågentid om dagen" i Indsigt: tiden
+minus lurenes søvn (korte opvågninger i en lur under 15 min tæller som søvn).
+
+Cloudflare udgiver automatisk, når en ny version skubbes til GitHub (`main`).
+
 ## Dobbeltregistreringer
 
 Appen beskytter mod, at I begge registrerer det samme:

@@ -2065,6 +2065,17 @@ h3.grp:first-of-type {
 }
 
 /* Seneste ændringer (gendan) */
+.chiprow.since {
+  width: 100%;
+  gap: 6px;
+  margin-top: 8px;
+}
+.chiprow.since .chip {
+  min-height: 44px;
+  padding: 8px 2px;
+  font-size: 0.95rem;
+  text-align: center;
+}
 .hwrap {
   margin-top: 8px;
 }
@@ -2118,6 +2129,12 @@ h3.grp:first-of-type {
 .fc-date { margin: 2px 0 0; color: var(--muted); font-size: 0.85rem; }
 .fc-sum { font-size: 0.98rem; line-height: 1.45; margin: 16px 0 10px; }
 .fc-sum b { font-weight: 600; }
+.fcawake { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 6px; }
+.fcawake > div { display: flex; flex-direction: column; gap: 2px; background: var(--surface2); border-radius: 14px; padding: 10px 12px; min-width: 0; }
+.fca-l { font-size: 0.85rem; color: var(--muted); }
+.fca-v { font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.fca-s { font-size: 0.8rem; color: var(--muted); }
+.fca-typ { font-size: 0.9rem; color: var(--muted); margin: 0 0 10px; }
 .fcplan { background: var(--surface2); border-radius: 14px; padding: 8px 12px; }
 .fcrow { display: grid; grid-template-columns: 46px 14px minmax(0, 1fr); gap: 0 8px; align-items: center; }
 .fct { font-variant-numeric: tabular-nums; color: var(--muted); }

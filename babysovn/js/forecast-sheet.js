@@ -1,11 +1,12 @@
 // Arket "Hvorfor?" for forslaget til lur og puttetid: puttetiden, planen, de fravalgte planer og hvor ofte
 // forslagene har ramt de seneste 14 dage (genberegnet ud fra jeres data; intet ekstra gemmes).
 import { FC_TUNING, fcMerge, forecast } from './forecast.js';
-import { dayParts } from './metrics.js';
+import { dayParts, MEASURES } from './metrics.js';
+import { sessSleep } from './model.js';
 import { sheetOpen } from './screen-settings.js';
 import { ctx } from './state.js';
 import { makeCtx, periodKeys, qualify } from './stats.js';
-import { dayStart, fmtDur, fmtTime, keyOf, MIN, round5, wallMin, wallMs } from './util.js';
+import { dayStart, fmtDur, fmtTime, keyOf, median, MIN, round5, wallMin, wallMs } from './util.js';
 
 const fcAt = t => fmtTime(round5(t));
 
@@ -106,6 +107,31 @@ function fcSummary(f) {
   const nx = p.steps[0];
   return nx ? `${fcN(p.N)} i dag: <b>${nx.nap}. lur ca. ${fcAt(nx.start)}</b> (${fmtDur(nx.end - nx.start)}${nx.cut ? ', kort' : ''}) · ${bed}` : `Ingen flere lure i dag · ${bed}`;
 }
+// Samlet vågentid i dag (som "Vågentid om dagen" i Indsigt: fra op for dagen til puttetid minus lurenes søvn):
+// indtil nu, forventet for hele dagen med planen, og typisk de seneste 14 hele dage.
+export function fcAwake(c, f) {
+  const now = c.now,
+    p = f.best,
+    naps = c.all.filter(s => s.type === 'nap' && s.start >= f.wake && s.start <= now),
+    slept = naps.reduce((t, s) => t + sessSleep(s, now, c.settings), 0),
+    curLeft = f.cur && p.curEnd != null ? Math.max(0, p.curEnd - now) : 0,
+    planned = p.steps.reduce((t, s) => t + (s.end - s.start), 0);
+  const typ = qualify(periodKeys(14, c), c)
+    .full.map(k => MEASURES.dayAwake.v(k, c))
+    .filter(v => v != null && v > 0);
+  return {
+    sofar: Math.max(0, now - f.wake - slept),
+    total: Math.max(0, p.bed - f.wake - slept - curLeft - planned),
+    typical: typ.length >= 3 ? median(typ) : null,
+  };
+}
+function fcAwakeHTML(a) {
+  const diff = a.typical != null ? Math.round((a.total - a.typical) / (5 * MIN)) * 5 * MIN : null;
+  const cmp = diff == null ? '' : Math.abs(diff) < 5 * MIN ? 'som typisk' : `${fmtDur(Math.abs(diff))} ${diff > 0 ? 'mere' : 'mindre'} end typisk`;
+  return `<div class="fcawake"><div><span class="fca-l">Vågen indtil nu</span><span class="fca-v">${fmtDur(a.sofar)}</span></div>
+    <div><span class="fca-l">Vågen i dag i alt</span><span class="fca-v">${fmtDur(a.total)}</span><span class="fca-s">forventet til putning</span></div></div>
+    ${a.typical != null ? `<p class="fca-typ">Typisk ${fmtDur(a.typical)} de seneste 14 dage · i dag ${cmp}</p>` : ''}`;
+}
 const fcDate = t => {
   const s = new Intl.DateTimeFormat('da-DK', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(t));
   return s.charAt(0).toUpperCase() + s.slice(1);
@@ -146,6 +172,7 @@ export function openForecast() {
     `<h2 class="fc-title">Forslag til lur og puttetid</h2><p class="fc-date">${fcDate(now)}</p>
     ${fcBar(c, f)}
     <p class="fc-sum">${fcSummary(f)}</p>
+    ${fcAwakeHTML(fcAwake(c, f))}
     <div class="fcplan">${rows.join('')}</div>
     <h3 class="fc-h">Derfor</h3>${fcWhy(f, now)}
     <p class="fc-foot">${f.historyDays >= 3 ? `Bygger på jeres seneste ${f.historyDays} hele dage; nyere dage vejer mest.` : 'For få dage endnu; bruger vejledende værdier.'}<br>${accTxt}<br>Rammerne ændres under Indstillinger → Dagsrytme.</p>`,
