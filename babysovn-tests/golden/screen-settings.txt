@@ -81,6 +81,30 @@ tæller som søvn
 Reglerne bruges kun, når søvn og vågentid regnes ud. Alle opvågninger og amninger gemmes, som de er registreret.
 
 DAGSRYTME
+Tilsigtet vågentid
+i alt om dagen · typisk 10 t 10 min
+Fra
+8 t
+8 t 15 min
+8 t 30 min
+8 t 45 min
+9 t
+9 t 15 min
+9 t 30 min
+9 t 45 min
+10 t
+10 t 15 min
+10 t 30 min
+10 t 45 min
+11 t
+11 t 15 min
+11 t 30 min
+11 t 45 min
+12 t
+12 t 15 min
+12 t 30 min
+12 t 45 min
+13 t
 Putning tidligst
 Putning tilsigtet
 Putning senest

@@ -243,6 +243,42 @@ console.log('Opvågninger tæt på hinanden er én opvågning');
   ok('natten i gang: intet forslag', run([...hist(), { id: 'n0', type: 'night', start: at(-1, 19, 30), end: at(0, 6, 45) }, { id: 'n1', type: 'night', start: at(0, 19, 30), end: null }], at(0, 21)) === null);
   ok('før op for dagen: intet forslag', run([...hist(), { id: 'n0', type: 'night', start: at(-1, 19, 30), end: null }], at(0, 5)) === null);
   ok('uden historik: vejledende værdier, stadig inden for rammerne', (() => { const g = run(today(6, 45), at(0, 7, 15)); return g && g.historyDays === 0 && g.best.bed >= at(0, 19) && g.best.bed <= at(0, 20, 45); })());
+
+  // ---- Tilsigtet vågentid
+  console.log('Forslag med tilsigtet vågentid');
+  const Mo = await import(pathToFileURL(path.join(app, 'js', 'model.js')).href);
+  const sp = F.fcSpread([100, 200, 300], [0, 0, 0], [1e9, 1e9, 1e9], 60);
+  ok('fordeling: +60 min på 100/200/300 giver +10/+20/+30', sp.map(Math.round).join('/') === '110/220/330', sp.join('/'));
+  const sp2 = F.fcSpread([100, 200, 300], [0, 0, 0], [105, 1e9, 1e9], 60);
+  ok('fordeling: et vindue ved loftet → resten fordeles på de andre', Math.round(sp2[0]) === 105 && Math.round(sp2.reduce((a, x) => a + x, 0)) === 660, sp2.join('/'));
+  const sp3 = F.fcSpread([150, 200], [120, 180], [240, 255], -200);
+  ok('fordeling: kan ikke komme under rammerne', Math.round(sp3[0]) === 120 && Math.round(sp3[1]) === 180, sp3.join('/'));
+  const L1 = [...hist(), ...today(6, 45, [{ id: 'x', type: 'nap', start: at(0, 9, 15), end: at(0, 10, 45) }])], T1 = at(0, 10, 55);
+  const awakeOf = (f, list, now) => { const c = S.makeCtx(list.map(x => ({ wakings: [], ...x, dayKey: key(x.start) })).sort((a, b) => a.start - b.start), set, now); const p = f.best;
+    const slept = c.all.filter(s => s.type === 'nap' && s.start >= f.wake && s.start <= now).reduce((t, s) => t + Mo.sessSleep(s, now, c.settings), 0);
+    return (p.bed - f.wake - slept - (f.cur ? p.curEnd - now : 0) - p.steps.reduce((t, s) => t + s.end - s.start, 0)) / 6e4; };
+  const g0 = run(L1, T1), gOff = run(L1, T1, { awakeTarget: 0 });
+  ok('målet "Fra" (0): præcis som uden indstilling', JSON.stringify(g0.best) === JSON.stringify(gOff.best) && gOff.goal === null);
+  const a0 = awakeOf(g0, L1, T1);
+  const gUp = run(L1, T1, { awakeTarget: Math.round(a0) + 45 }), gDn = run(L1, T1, { awakeTarget: Math.round(a0) - 30 });
+  ok('mål 45 min over planen: vågen i alt rammer målet (±5 min)', Math.abs(gUp.best.awake - (Math.round(a0) + 45)) <= 5, `${gUp.best.awake} / ${Math.round(a0) + 45}`);
+  ok('vågentiden i planen = uafhængigt regnet (putning − op − lursøvn)', Math.abs(awakeOf(gUp, L1, T1) - gUp.best.awake) <= 1, `${awakeOf(gUp, L1, T1)} / ${gUp.best.awake}`);
+  ok('mål over: puttetid senere, men ikke efter senest', gUp.best.bed > g0.best.bed && gUp.best.bed <= at(0, 20, 45), `${hhmm(gUp.best.bed)} / ${hhmm(g0.best.bed)}`);
+  ok('mål over: næste lur senere (forskellen fordeles også på vinduet før luren)', gUp.best.N === g0.best.N ? gUp.best.steps[0].start > g0.best.steps[0].start : true, `${hhmm(gUp.best.steps[0]?.start)} / ${hhmm(g0.best.steps[0]?.start)}`);
+  ok('mål over: vinduer inden for rammerne (2–4 t, sidste 3–4¼ t)', gUp.best.w.every(x => x >= 119 && x <= 241) && gUp.best.wLast >= 179 && gUp.best.wLast <= 256, gUp.best.w.join('/') + '+' + gUp.best.wLast);
+  ok('mål under: puttetid tidligere og vågen i alt tættere på målet', gDn.best.bed < g0.best.bed && Math.abs(gDn.best.awake - (Math.round(a0) - 30)) < Math.abs(a0 - (Math.round(a0) - 30)), `${hhmm(gDn.best.bed)} vågen ${gDn.best.awake}`);
+  const gHi = run(L1, T1, { awakeTarget: 13 * 60 });
+  ok('urealistisk højt mål (13 t): puttetid højst senest, vinduer højst ved loftet', gHi.best.bed <= at(0, 20, 45) && gHi.best.w.every(x => x <= 241) && gHi.best.wLast <= 256 && gHi.best.awake < 13 * 60, `${hhmm(gHi.best.bed)} vågen ${gHi.best.awake}`);
+  const gLo = run(L1, T1, { awakeTarget: 8 * 60 });
+  ok('urealistisk lavt mål (8 t): puttetid ikke før tidligst', gLo.best.bed >= at(0, 19), hhmm(gLo.best.bed));
+  // Lur i gang med mål: "væk ham", hvis puttetiden ellers kommer efter senest
+  const Lc = [...hist(), ...today(6, 45, [{ id: 'x', type: 'nap', start: at(0, 9), end: at(0, 10, 15) }, { id: 'z', type: 'nap', start: at(0, 16, 30), end: null }])];
+  const gc = run(Lc, at(0, 16, 40), { bedLate: '20:30', awakeTarget: 11 * 60 });
+  ok('lur i gang 16:30 med højt mål: puttetid ikke efter senest, og vågentiden regnes rigtigt', gc.best.bed <= at(0, 20, 30) && Math.abs(awakeOf(gc, Lc, at(0, 16, 40)) - gc.best.awake) <= 1, `${hhmm(gc.best.bed)} ${gc.best.awake} / ${awakeOf(gc, Lc, at(0, 16, 40))}`);
+  // Afkortning af sidste lur, når målet ellers giver puttetid efter senest
+  const Lk = [...hist(), ...today(6, 45, [{ id: 'x', type: 'nap', start: at(0, 9, 15), end: at(0, 10, 45) }])];
+  const gk = run(Lk, at(0, 10, 55), { awakeTarget: 11 * 60 + 30, bedLate: '20:00' });
+  ok('højt mål og senest 20:00: puttetid højst 20:00', gk.best.bed <= at(0, 20), hhmm(gk.best.bed));
 }
 
 // ---------- Faldt selv til ro: hver registrering for sig (uafhængigt af sammenlægningen)
@@ -275,6 +311,8 @@ console.log('Opvågninger tæt på hinanden er én opvågning');
   const clock = t => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); }, hhmm = t => new Date(t).toTimeString().slice(0, 5);
   ok('25. okt. (25 timer): puttetid mellem kl. 19:00 og 20:45 på uret', f && clock(f.best.bed) >= 19 * 60 && clock(f.best.bed) <= 20 * 60 + 45, f && hhmm(f.best.bed));
   ok('25. okt.: typisk puttetid står som kl. 19:30 (som de andre dage)', f && hhmm(f.typicalBed) === '19:30', f && hhmm(f.typicalBed));
+  const fg = F3.forecast(S.makeCtx(list, { ...set, awakeTarget: 10 * 60 + 30 }, wall(2026, 10, 25, 10, 40)));
+  ok('25. okt. med mål 10 t 30 min: puttetid mellem 19:00 og 20:45 på uret, og målet ramt', fg && clock(fg.best.bed) >= 19 * 60 && clock(fg.best.bed) <= 20 * 60 + 45 && Math.abs(fg.best.awake - 630) <= 5, fg && `${hhmm(fg.best.bed)} ${fg.best.awake}`);
   ok('25. okt.: næste lur ca. kl. 14:00 (som de andre dage)', f && f.best.steps[0] && Math.abs(clock(f.best.steps[0].start) - 14 * 60) <= 15, f && f.best.steps[0] && hhmm(f.best.steps[0].start));
 }
 

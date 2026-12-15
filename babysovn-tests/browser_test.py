@@ -604,9 +604,9 @@ with sync_playwright() as pw:
         ok(f'{wid}px: ingen fejl', not errs, errs)
         ctx.close()
     print('21. Forslag: felterne med vågentid passer på smalle og brede skærme')
-    def seed_day():
+    def seed_day(goal=0):
         now = time.time() * 1000; F = 'families/TESTTESTTEST'
-        docs = {F: {'members': ['u1'], 'settings': {'name': 'Vincent', 'nightFrom': hhmm(now + 6 * H), 'nightTo': hhmm(now - 6 * H)}}}
+        docs = {F: {'members': ['u1'], 'settings': {'name': 'Vincent', 'nightFrom': hhmm(now + 6 * H), 'nightTo': hhmm(now - 6 * H), 'awakeTarget': goal}}}
         def put(i, typ, st, en):
             k = key(st); d = docs.setdefault(F + '/days/' + k, {'date': k, 'sessions': {}}); d['sessions'][i] = {'type': typ, 'start': st, 'end': en, 'wakings': []}
         for i in range(0, 7):
@@ -615,8 +615,8 @@ with sync_playwright() as pw:
             if i: put(f'a{i}', 'nap', w + 5 * H, w + 7 * H)
         put('a0', 'nap', now - 3 * H, now - 1.5 * H)
         return docs
-    for wid in (340, 412):
-        ctx, p, errs = page(b, base, seed_day(), scheme='light')
+    for wid, goal in ((340, 0), (412, 0), (340, 600)):
+        ctx, p, errs = page(b, base, seed_day(goal), scheme='light')
         p.set_viewport_size({'width': wid, 'height': 900})
         p.goto(base + '/index.html'); p.wait_for_selector('.orb'); p.wait_for_timeout(300)
         p.click('.fcline'); p.wait_for_timeout(500)
@@ -625,7 +625,16 @@ with sync_playwright() as pw:
             inside: bb.right <= document.querySelector('#sheet .card').getBoundingClientRect().right }; })()""")
         ok(f'{wid}px: to felter side om side, lige brede', r and len(r['cells']) == 2 and r['cells'][0]['top'] == r['cells'][1]['top'] and abs(r['cells'][0]['w'] - r['cells'][1]['w']) <= 1, r)
         ok(f'{wid}px: intet afskåret og inden for arket', r and r['inside'] and not any(c['clip'] for c in r['cells']), r)
-        p.screenshot(path=os.path.join(HERE, 'screenshots', f'forslag_vaagentid_{wid}.png'), full_page=False)
+        if goal:
+            ok(f'{wid}px med mål: feltet viser målet og Derfor forklarer det', 'mål 10 t' in r['cells'][1]['txt'] and 'vågen i alt' in p.inner_text('#sheet'), r['cells'][1]['txt'])
+            p.evaluate("document.querySelector('#sheet .fc-h').scrollIntoView()"); p.wait_for_timeout(200)
+        p.screenshot(path=os.path.join(HERE, 'screenshots', f'forslag_vaagentid_{wid}{"_maal" if goal else ""}.png'), full_page=False)
+        if goal:
+            p.evaluate("document.querySelector('[data-act=\"edClose\"]').click()"); p.wait_for_timeout(400); p.click('.tabs [data-v="settings"]'); p.wait_for_timeout(300)
+            p.evaluate("document.getElementById('setAwakeT').scrollIntoView({block: 'center'})"); p.wait_for_timeout(150)
+            row = p.evaluate("(() => { const r = document.getElementById('setAwakeT').closest('.srow'); return { txt: r.innerText, over: r.scrollWidth > r.clientWidth + 0.5, val: document.getElementById('setAwakeT').value }; })()")
+            ok(f'{wid}px: indstillingen "Tilsigtet vågentid" står i Dagsrytme uden at flyde over', row['val'] == '600' and 'Tilsigtet vågentid' in row['txt'] and not row['over'], row)
+            p.screenshot(path=os.path.join(HERE, 'screenshots', 'dagsrytme_maal.png'), full_page=False)
         ok(f'{wid}px: ingen fejl', not errs, errs)
         ctx.close()
     b.close()

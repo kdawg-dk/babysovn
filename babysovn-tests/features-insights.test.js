@@ -213,5 +213,43 @@ async function scenario(name) {
    const gaps2 = $$(A, '#sheet .fcgap .fcgl b').map(x => dur(tx(x))), total2 = dur(tx($$(A, '#sheet .fca-v')[1]));
    ok('lur i gang: i alt = vågenvinduerne + 20 min', total2 === gaps2.reduce((a, x) => a + x, 0) + 20, `${total2} vs ${gaps2.join('+')}+20`);
    A.click('[data-act="edClose"]'); }
+ console.log('AS. Tilsigtet vågentid: indstilling og forslag');
+ { reset(); const { A, code } = await family('Vincent'); const b = new Date(); b.setHours(0,0,0,0); const T = b.getTime();
+   const dur = t => { const m = /(?:(\d+) t)?\s*(?:(\d+) min)?/.exec(t); return ((+m[1] || 0) * 60 + (+m[2] || 0)); };
+   setSettings(code, { nightFrom: '19:00', nightTo: '07:00' });
+   for (let i = 6; i >= 1; i--) { const D = wallAt(T, -24 * i); put(code, 'n' + i, 'night', wallAt(D, -4.5), wallAt(D, 7), []); put(code, 'a' + i, 'nap', wallAt(D, 12), wallAt(D, 14), []); }
+   put(code, 'n0', 'night', wallAt(T, -4.5), wallAt(T, 7), []); put(code, 'a0', 'nap', wallAt(T, 9.5), wallAt(T, 11), []);
+   await flush(); A.click('.tabs [data-v="settings"]'); await sleep(10);
+   const sel = A.d.getElementById('setAwakeT');
+   ok('Dagsrytme har "Tilsigtet vågentid", standard Fra, med typisk som hjælpetekst', sel && sel.value === '0' && sel.closest('.srow').textContent.includes('typisk 10 t 30 min'), sel && sel.closest('.srow').textContent);
+   ok('valg fra 8 t til 13 t i trin på 15 min', sel.options.length === 1 + 21 && sel.options[1].textContent === '8 t' && sel.options[sel.options.length - 1].textContent === '13 t');
+   A.click('.tabs [data-v="now"]'); await sleep(10); A.click('.fcline'); await sleep(10);
+   ok('uden mål: "forventet til putning" og ingen mål-linjer i Derfor', A.sheet().includes('forventet til putning') && !A.sheet().includes('mål ') && A.sheet().includes('Rammerne ændres'));
+   const bedOff = A.d.querySelector('#sheet .fc-sum').textContent;
+   A.click('[data-act="edClose"]'); await sleep(5); A.click('.tabs [data-v="settings"]'); await sleep(10);
+   const setGoal = async v => { if (A.d.querySelector('[data-act="edClose"]')) { A.click('[data-act="edClose"]'); await sleep(5); } A.click('.tabs [data-v="settings"]'); await sleep(10); const e = A.d.getElementById('setAwakeT'); e.value = String(v); e.dispatchEvent(new A.w.Event('change', { bubbles: true })); await sleep(30); A.click('.tabs [data-v="now"]'); await sleep(10); A.click('.fcline'); await sleep(10); };
+   await setGoal(630);
+   ok('valgt mål (10 t 30 min) gemmes for familien', ST.docs.get(`families/${code}`).settings.awakeTarget === 630, ST.docs.get(`families/${code}`).settings.awakeTarget);
+   let total = dur(tx($$(A, '#sheet .fca-v')[1])), why = $$(A, '#sheet .fcwhy').map(tx);
+   ok('feltet viser målet: "forventet · mål 10 t 30 min"', tx(A.d.querySelector('#sheet .fca-s')) === 'forventet · mål 10 t 30 min', tx(A.d.querySelector('#sheet .fca-s')));
+   ok('vågen i dag i alt rammer målet (10 t 30 min ±5 min)', Math.abs(total - 630) <= 5, total + ' ' + why.join(' | '));
+   ok('Derfor: valgt plan med vågen i alt og "(målet)"', why[0].includes('vågen i alt') && why[0].includes('(målet)'), why[0]);
+   ok('Derfor: puttetiden er der, hvor målet nås', why.some(w => w.startsWith('⇢Puttetid:') && w.includes('hvor målet nås')), why.join(' | '));
+   ok('Derfor: ændrede vinduer nævnes som fordelt på dem, der er tilbage', why.filter(w => w.startsWith('⇢Vågenvinduer')).every(w => /: (forlænget|forkortet) .* fordelt på de vinduer, der er tilbage/.test(w)), why.join(' | '));
+   ok('fodnoten nævner målet', A.sheet().includes('Målet og rammerne ændres'));
+   let gaps = $$(A, '#sheet .fcgap .fcgl b').map(x => dur(tx(x)));
+   ok('vinduerne på skinnen summer til vågen i alt', Math.abs(gaps.reduce((a, x) => a + x, 0) - total) <= 2, `${gaps.join('+')} / ${total}`);
+   // 11 t kan ikke nås her: vinduerne er ved loftet (4 t og 4 t 15 min)
+   await setGoal(660);
+   total = dur(tx($$(A, '#sheet .fca-v')[1])); why = $$(A, '#sheet .fcwhy').map(tx);
+   ok('mål 11 t, der ikke kan nås: tættest muligt og forklaret', total < 660 && why[0].includes('tættest muligt inden for rammerne') && why.some(w => w.startsWith('⇢Vågenvinduer: forlænget')) && why.some(w => w.includes('længere vågenvinduer tillader rammerne ikke')), total + ' ' + why.join(' | '));
+   ok('puttetiden er rykket senere end uden mål', A.d.querySelector('#sheet .fc-sum').textContent !== bedOff, bedOff);
+   gaps = $$(A, '#sheet .fcgap .fcgl b').map(x => dur(tx(x)));
+   ok('vinduerne holder rammerne (højst 4 t før en lur, 4 t 15 min før natten)', gaps.slice(1, -1).every(x => x <= 240) && gaps[gaps.length - 1] <= 255, gaps.join('+'));
+   A.click('[data-act="edClose"]'); await sleep(5); A.click('.tabs [data-v="settings"]'); await sleep(10);
+   const s3 = A.d.getElementById('setAwakeT'); s3.value = '0'; s3.dispatchEvent(new A.w.Event('change', { bubbles: true })); await sleep(30);
+   A.click('.tabs [data-v="now"]'); await sleep(10); A.click('.fcline'); await sleep(10);
+   ok('sat til Fra igen: forslaget er som før', A.d.querySelector('#sheet .fc-sum').textContent === bedOff && A.sheet().includes('forventet til putning'));
+   A.click('[data-act="edClose"]'); }
  done();
 })().catch(e => { console.log('EXC', e.stack); process.exit(1); });

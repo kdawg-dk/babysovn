@@ -9,9 +9,19 @@
 // 3. Valg: den plan, hvor puttetiden lander tættest på "tilsigtet" (flyttet halvt for tidlig/sen opvågning),
 //    med sidste vindue inden for rammerne og en fordel til jeres typiske antal lure.
 // 4. Puttetid = midt imellem jeres typiske puttetid og den valgte plans puttetid (inden for rammerne).
-import { dayParts } from './metrics.js';
+//
+// Med "Tilsigtet vågentid" (Indstillinger → Dagsrytme) sigtes i stedet efter den samlede vågentid i dag
+// (fra op for dagen til putning minus lurenes søvn, som "Vågentid om dagen" i Indsigt):
+// 2'. Forskellen mellem målet og planen med jeres typiske vinduer fordeles på de vågenvinduer, der er tilbage
+//     (også sidste vindue før natten), i forhold til deres længde og inden for rammerne. Puttetiden er der,
+//     hvor målet nås; ville den komme efter "senest", afkortes sidste lur (eller luren i gang).
+// 3'. Valg: den plan, der kommer tættest på målet, med en fordel til jeres typiske antal lure og derefter
+//     til en puttetid tæt på "tilsigtet".
+// 4'. Ingen blanding med jeres typiske puttetid (den ville trække væk fra målet).
+import { dayParts, MEASURES } from './metrics.js';
+import { sessSleep } from './model.js';
 import { periodKeys, qualify } from './stats.js';
-import { dayStart, hm, keyOf, MIN, wallMin, wallMs } from './util.js';
+import { dayStart, hm, keyOf, median, MIN, wallMin, wallMs } from './util.js';
 
 // Vejledende vinduer og lurlængder (minutter), når der er under 3 dages historik.
 const FC_GUIDE = {
@@ -20,10 +30,10 @@ const FC_GUIDE = {
 };
 const FC_MAX_NAPS = 3;
 // Modellens faste værdier (valgt ud fra testen mod jeres data).
-export const FC_TUNING = { days: 21, half: 3, staleDays: 10, mergeGap: 30, keepNaps: 30, cutCost: 5, wakeAdj: 0.5, blend: 0.5, shortAdj: 0.5 };
+export const FC_TUNING = { days: 21, half: 3, staleDays: 10, mergeGap: 30, keepNaps: 30, cutCost: 5, wakeAdj: 0.5, blend: 0.5, shortAdj: 0.5, bedPull: 0.1 };
 
 // Standardværdier for Dagsrytme (Indstillinger).
-export const RHYTHM_DEF = { bedEarly: '19:00', bedTarget: '19:30', bedLate: '20:45', minWin: 120, maxWin: 240, minLast: 180, maxLast: 255, minNap: 30 };
+export const RHYTHM_DEF = { bedEarly: '19:00', bedTarget: '19:30', bedLate: '20:45', minWin: 120, maxWin: 240, minLast: 180, maxLast: 255, minNap: 30, awakeTarget: 0 };
 function rhythm(settings) {
   const s = { ...RHYTHM_DEF, ...settings };
   const bedEarly = hm(s.bedEarly),
@@ -38,7 +48,15 @@ function rhythm(settings) {
     minLast,
     maxLast: Math.max(minLast, s.maxLast),
     minNap: s.minNap,
+    awakeTarget: +s.awakeTarget > 0 ? +s.awakeTarget : 0, // minutter; 0 = fra
   };
+}
+// Typisk samlet vågentid om dagen (median af de seneste 14 hele dage) i ms, eller null under 3 dage.
+export function typicalAwake(c) {
+  const v = qualify(periodKeys(14, c), c)
+    .full.map(k => MEASURES.dayAwake.v(k, c))
+    .filter(x => x != null && x > 0);
+  return v.length >= 3 ? median(v) : null;
 }
 
 // Vægtet median (vægt = hvor meget dagen tæller).
@@ -117,24 +135,49 @@ function fcToday(c, tun) {
   if (cur) cur = { start: cur.start };
   // En lur, der starter under 30 min efter forrige, er en fortsættelse af den
   if (cur && done.length && cur.start - done[done.length - 1].end < tun.mergeGap * MIN) cur = { start: done.pop().start };
-  return { k, wake: p.wake, done, cur };
+  // Lurenes søvn indtil nu (minutter), som i "Vågentid om dagen": korte opvågninger i en lur tæller som søvn
+  const slept = naps.reduce((t, s) => t + sessSleep(s, c.now, c.settings), 0) / MIN;
+  return { k, wake: p.wake, done, cur, slept };
+}
+// Fordel diff (minutter) på vinduerne i forhold til deres længde, inden for [lo, hi] for hvert vindue.
+export function fcSpread(w, lo, hi, diff) {
+  const out = w.map((x, i) => Math.min(hi[i], Math.max(lo[i], x)));
+  let rest = diff;
+  for (let it = 0; it < 6 && Math.abs(rest) > 0.01; it++) {
+    const free = out.map((x, i) => (rest > 0 ? x < hi[i] - 0.01 : x > lo[i] + 0.01));
+    const base = out.reduce((t, x, i) => t + (free[i] ? x : 0), 0);
+    if (base <= 0) break;
+    let used = 0;
+    out.forEach((x, i) => {
+      if (!free[i]) return;
+      const v = Math.min(hi[i], Math.max(lo[i], x + (rest * x) / base));
+      used += v - x;
+      out[i] = v;
+    });
+    rest -= used;
+  }
+  return out;
 }
 
 // Én plan med N lure i alt (tider i minutter efter midnat).
 function fcPlan(N, d, st, h, c, tun) {
   const now = wallMin(c.now, d.k),
     k = d.done.length + (d.cur ? 1 : 0),
-    last = d.done[d.done.length - 1];
+    last = d.done[d.done.length - 1],
+    wake = wallMin(d.wake, d.k);
   let curEnd = null,
     cutMin = 0,
-    t;
+    t0;
   if (d.cur) {
     const cs = wallMin(d.cur.start, d.k);
     curEnd = Math.max(now + 5, cs + h.len(N, k - 1));
-    t = curEnd;
-  } else t = wallMin(last ? last.end : d.wake, d.k);
-  const steps = [],
-    w = [];
+    t0 = curEnd;
+  } else t0 = wallMin(last ? last.end : d.wake, d.k);
+  // Jeres typiske vinduer (lo/hi = rammerne for hvert vindue)
+  const w = [],
+    lo = [],
+    hi = [],
+    lens = [];
   for (let j = k; j < N; j++) {
     let win = h.win(N, j);
     if (j === k && !d.cur && last) {
@@ -143,16 +186,36 @@ function fcPlan(N, d, st, h, c, tun) {
         typ = h.len(N, k - 1);
       if (ll < typ - 15) win -= tun.shortAdj * Math.min(40, typ - ll);
     }
-    win = Math.min(st.maxWin, Math.max(st.minWin, win));
-    if (j === k && !d.cur) win = Math.max(win, now - t + 5); // vinduet er allerede i gang
-    w.push(win);
-    t += win;
-    const len = h.len(N, j);
-    steps.push({ nap: j + 1, start: t, len, cut: false });
-    t += len;
+    let l = st.minWin;
+    if (j === k && !d.cur) l = Math.max(l, now - t0 + 5); // vinduet er allerede i gang
+    lo.push(l);
+    hi.push(Math.max(l, st.maxWin));
+    w.push(Math.min(hi[hi.length - 1], Math.max(l, win)));
+    lens.push(h.len(N, j));
   }
-  // Ville puttetiden (med korteste sidste vindue) komme efter "senest", afkortes sidste lur
-  const over = t + st.minLast - st.bedLate;
+  // Med tilsigtet vågentid: fordel forskellen til målet på de resterende vinduer (også sidste før natten)
+  const goal = st.awakeTarget;
+  const curLeft = curEnd != null ? curEnd - now : 0;
+  const awakeBefore = t0 - wake - d.slept - curLeft; // vågen fra op for dagen til t0
+  let wL = null,
+    typW = null;
+  if (goal) {
+    const lastLo = N === k && !d.cur ? Math.max(st.minLast, now - t0 + 5) : st.minLast;
+    const base = [...w, Math.min(st.maxLast, Math.max(lastLo, h.lastWin(N)))];
+    typW = base.reduce((a, x) => a + x, 0);
+    const all = fcSpread(base, [...lo, lastLo], [...hi, Math.max(lastLo, st.maxLast)], goal - awakeBefore - base.reduce((a, x) => a + x, 0));
+    wL = all.pop();
+    all.forEach((x, i) => (w[i] = x));
+  }
+  const steps = [];
+  let t = t0;
+  w.forEach((win, i) => {
+    t += win;
+    steps.push({ nap: k + i + 1, start: t, len: lens[i], cut: false });
+    t += lens[i];
+  });
+  // Ville puttetiden komme efter "senest", afkortes sidste lur (eller luren i gang)
+  const over = goal ? t + wL - st.bedLate : t + st.minLast - st.bedLate;
   if (over > 0) {
     if (steps.length) {
       const s = steps[steps.length - 1],
@@ -172,7 +235,18 @@ function fcPlan(N, d, st, h, c, tun) {
       }
     }
   }
-  return { N, lastEnd: t, w, cutMin, cutNow: d.cur != null && N === k && cutMin > 0, curEnd: curEnd == null ? null : wallMs(d.k, curEnd), steps: steps.map(s => ({ nap: s.nap, start: wallMs(d.k, s.start), end: wallMs(d.k, s.start + s.len), cut: s.cut })) };
+  return {
+    N,
+    lastEnd: t,
+    w,
+    wGoal: wL,
+    awakeBefore,
+    typW,
+    cutMin,
+    cutNow: d.cur != null && N === k && cutMin > 0,
+    curEnd: curEnd == null ? null : wallMs(d.k, curEnd),
+    steps: steps.map(s => ({ nap: s.nap, start: wallMs(d.k, s.start), end: wallMs(d.k, s.start + s.len), cut: s.cut })),
+  };
 }
 
 const fcClamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -191,6 +265,29 @@ export function forecast(c, tuning = {}) {
   const plans = [];
   for (let N = k; N <= Math.max(FC_MAX_NAPS, k); N++) {
     const p = fcPlan(N, d, st, h, c, tun);
+    if (st.awakeTarget) {
+      // Puttetid der, hvor målet nås, inden for "tidligst–senest" og sidste vindue "mindst–højst"
+      const lo = Math.max(st.bedEarly, p.lastEnd + st.minLast),
+        hi = Math.min(st.bedLate, p.lastEnd + st.maxLast),
+        want = p.lastEnd + p.wGoal,
+        bed = lo <= hi ? fcClamp(want, lo, hi) : Math.min(st.bedLate, lo);
+      const sumW = p.w.reduce((a, x) => a + x, 0);
+      p.awake = p.awakeBefore + sumW + (bed - p.lastEnd); // minutter
+      p.goalShift = sumW + p.wGoal - p.typW; // hvor meget vinduerne er ændret for at nå målet
+      p.wantBed = wallMs(d.k, want);
+      p.score =
+        Math.abs(p.awake - st.awakeTarget) +
+        20 * Math.max(0, st.minLast - (bed - p.lastEnd)) +
+        20 * Math.max(0, bed - p.lastEnd - st.maxLast) +
+        (h.nTyp != null ? tun.keepNaps * Math.abs(N - h.nTyp) : 0) +
+        (p.cutMin > 0 ? tun.cutCost : 0) +
+        tun.bedPull * Math.abs(bed - st.bedTarget);
+      p.planBed = wallMs(d.k, want);
+      p.bed = wallMs(d.k, bed);
+      p.wLast = bed - p.lastEnd;
+      plans.push(p);
+      continue;
+    }
     const lw = fcClamp(target - p.lastEnd, st.minLast, st.maxLast);
     const planBed = fcClamp(p.lastEnd + lw, st.bedEarly, st.bedLate);
     const real = planBed - p.lastEnd;
@@ -210,5 +307,5 @@ export function forecast(c, tuning = {}) {
     plans.push(p);
   }
   plans.sort((a, b) => a.score - b.score);
-  return { best: plans[0], plans, st, typicalBed: wallMs(d.k, typical), historyDays: h.days, typicalNaps: h.nTyp, wake: d.wake, cur: d.cur, done: d.done };
+  return { best: plans[0], plans, st, goal: st.awakeTarget || null, typicalBed: wallMs(d.k, typical), historyDays: h.days, typicalNaps: h.nTyp, wake: d.wake, cur: d.cur, done: d.done };
 }

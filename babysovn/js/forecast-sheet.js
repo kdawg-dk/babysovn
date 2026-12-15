@@ -1,12 +1,12 @@
 // Arket "Hvorfor?" for forslaget til lur og puttetid: puttetiden, planen, de fravalgte planer og hvor ofte
 // forslagene har ramt de seneste 14 dage (genberegnet ud fra jeres data; intet ekstra gemmes).
-import { FC_TUNING, fcMerge, forecast } from './forecast.js';
-import { dayParts, MEASURES } from './metrics.js';
+import { FC_TUNING, fcMerge, forecast, typicalAwake } from './forecast.js';
+import { dayParts } from './metrics.js';
 import { sessSleep } from './model.js';
 import { sheetOpen } from './screen-settings.js';
 import { ctx } from './state.js';
 import { makeCtx, periodKeys, qualify } from './stats.js';
-import { dayStart, fmtDur, fmtTime, keyOf, median, MIN, round5, wallMin, wallMs } from './util.js';
+import { dayStart, fmtDur, fmtTime, keyOf, MIN, round5, wallMin, wallMs } from './util.js';
 
 const fcAt = t => fmtTime(round5(t));
 
@@ -76,8 +76,45 @@ function fcGap(a, b, now) {
 }
 const fcN = n => `${n} ${n === 1 ? 'lur' : 'lure'}`;
 
+// "Derfor" med tilsigtet vågentid: hvor tæt planen kommer på målet, hvad der er gjort ved vinduerne, og puttetiden.
+function fcWhyGoal(f) {
+  const p = f.best,
+    st = f.st,
+    g = f.goal,
+    lo = fmtDur(st.minLast * MIN),
+    hi = fmtDur(st.maxLast * MIN),
+    D = m => fmtDur(Math.round(m) * MIN),
+    out = [];
+  const near = q => Math.abs(q.awake - g) <= 5;
+  out.push(['✓', `<b>${fcN(p.N)}:</b> vågen i alt ${D(p.awake)} ${near(p) ? '(målet)' : `(målet er ${D(g)}; tættest muligt inden for rammerne)`}${p.cutMin > 0 ? `, sidste lur afkortes ${D(p.cutMin)}` : ''}`, '']);
+  for (const q of f.plans.slice(1)) {
+    const r =
+      Math.abs(q.awake - g) > Math.abs(p.awake - g) + 5
+        ? `vågen i alt ville blive ${D(q.awake)}`
+        : q.wLast > st.maxLast + 2
+          ? `sidste vindue ville blive ${D(q.wLast)} (over ${hi})`
+          : q.wLast < st.minLast - 2
+            ? `sidste vindue ville kun blive ${D(q.wLast)} (under ${lo})`
+            : q.cutMin > 0
+              ? 'sidste lur skulle afkortes'
+              : f.typicalNaps != null && q.N !== f.typicalNaps
+                ? `jeres typiske antal er ${f.typicalNaps}`
+                : `putning ${fcAt(q.bed)}, længere fra tilsigtet`;
+    out.push(['–', `<b>${fcN(q.N)}:</b> ${r}`, ' no']);
+  }
+  if (Math.abs(p.goalShift) >= 5) out.push(['⇢', `<b>Vågenvinduer:</b> ${p.goalShift > 0 ? 'forlænget' : 'forkortet'} ${D(Math.abs(p.goalShift))} i alt i forhold til jeres typiske, fordelt på de vinduer, der er tilbage`, '']);
+  let bedTxt = near(p) ? `${fcAt(p.bed)}, hvor målet nås` : `${fcAt(p.bed)}; ${p.awake < g ? 'længere' : 'kortere'} vågenvinduer tillader rammerne ikke`;
+  if (Math.abs(p.bed - p.wantBed) > 3 * MIN) {
+    const bedMin = wallMin(p.bed, keyOf(p.bed));
+    const why = bedMin >= st.bedLate - 1 ? 'ikke efter senest' : bedMin <= st.bedEarly + 1 ? 'ikke før tidligst' : p.wLast >= st.maxLast - 1 ? `så sidste vindue højst er ${hi}` : `så sidste vindue er mindst ${lo}`;
+    bedTxt = `målet ville give ${fcAt(p.wantBed)}, men rykket til ${fcAt(p.bed)}, ${why}`;
+  }
+  out.push(['⇢', `<b>Puttetid:</b> ${bedTxt}`, '']);
+  return out;
+}
 // "Derfor": hvorfor dette antal lure, hvorfor ikke de andre, og hvorfor puttetiden ligger hvor den gør.
 function fcWhy(f, now) {
+  if (f.goal) return fcWhyGoal(f).map(([m, t, c]) => `<div class="fcwhy${c}"><span>${m}</span><span>${t}</span></div>`).join('');
   const p = f.best,
     st = f.st,
     lo = fmtDur(st.minLast * MIN),
@@ -116,20 +153,18 @@ export function fcAwake(c, f) {
     slept = naps.reduce((t, s) => t + sessSleep(s, now, c.settings), 0),
     curLeft = f.cur && p.curEnd != null ? Math.max(0, p.curEnd - now) : 0,
     planned = p.steps.reduce((t, s) => t + (s.end - s.start), 0);
-  const typ = qualify(periodKeys(14, c), c)
-    .full.map(k => MEASURES.dayAwake.v(k, c))
-    .filter(v => v != null && v > 0);
   return {
     sofar: Math.max(0, now - f.wake - slept),
     total: Math.max(0, p.bed - f.wake - slept - curLeft - planned),
-    typical: typ.length >= 3 ? median(typ) : null,
+    typical: typicalAwake(c),
+    goal: f.goal ? f.goal * MIN : null,
   };
 }
 function fcAwakeHTML(a) {
   const diff = a.typical != null ? Math.round((a.total - a.typical) / (5 * MIN)) * 5 * MIN : null;
   const cmp = diff == null ? '' : Math.abs(diff) < 5 * MIN ? 'som typisk' : `${fmtDur(Math.abs(diff))} ${diff > 0 ? 'mere' : 'mindre'} end typisk`;
   return `<div class="fcawake"><div><span class="fca-l">Vågen indtil nu</span><span class="fca-v">${fmtDur(a.sofar)}</span></div>
-    <div><span class="fca-l">Vågen i dag i alt</span><span class="fca-v">${fmtDur(a.total)}</span><span class="fca-s">forventet til putning</span></div></div>
+    <div><span class="fca-l">Vågen i dag i alt</span><span class="fca-v">${fmtDur(a.total)}</span><span class="fca-s">${a.goal ? `forventet · mål ${fmtDur(a.goal)}` : 'forventet til putning'}</span></div></div>
     ${a.typical != null ? `<p class="fca-typ">Typisk ${fmtDur(a.typical)} de seneste 14 dage · i dag ${cmp}</p>` : ''}`;
 }
 const fcDate = t => {
@@ -175,6 +210,6 @@ export function openForecast() {
     ${fcAwakeHTML(fcAwake(c, f))}
     <div class="fcplan">${rows.join('')}</div>
     <h3 class="fc-h">Derfor</h3>${fcWhy(f, now)}
-    <p class="fc-foot">${f.historyDays >= 3 ? `Bygger på jeres seneste ${f.historyDays} hele dage; nyere dage vejer mest.` : 'For få dage endnu; bruger vejledende værdier.'}<br>${accTxt}<br>Rammerne ændres under Indstillinger → Dagsrytme.</p>`,
+    <p class="fc-foot">${f.historyDays >= 3 ? `Bygger på jeres seneste ${f.historyDays} hele dage; nyere dage vejer mest.` : 'For få dage endnu; bruger vejledende værdier.'}<br>${accTxt}<br>${f.goal ? 'Målet og rammerne' : 'Rammerne'} ændres under Indstillinger → Dagsrytme.</p>`,
   );
 }

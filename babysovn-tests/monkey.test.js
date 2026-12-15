@@ -38,9 +38,12 @@ function invariants(code, now) {
     reset();
     const { A, code } = await family('Vincent');
     const w = A.w, d = A.d;
-    let now = new Date(2026, 8, 1, 18, 0).getTime();
-    const realNow = w.Date.now.bind(w.Date);
-    w.Date.now = () => now;
+    // Start i dag kl. 18 (appen lytter på dagene fra 62 dage før den dag, familien åbnes)
+    const start = new Date(); start.setHours(18, 0, 0, 0);
+    let now = start.getTime();
+    // Hele appens ur følger "now" (også new Date()), så testen ikke afhænger af dagens dato
+    const RealDate = w.Date;
+    w.Date = class extends RealDate { constructor(...a) { if (a.length) super(...a); else super(now); } static now() { return now; } };
     setSettings(code, { nightFrom: '19:00', nightTo: '07:00' });
     await flush();
     const click = el => el && el.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
@@ -88,7 +91,7 @@ function invariants(code, now) {
     const sess = [...ST.docs.entries()].filter(([p]) => p.includes('/days/')).reduce((t, [, dd]) => t + Object.keys(dd.sessions || {}).length, 0);
     const wk = [...ST.docs.entries()].filter(([p]) => p.includes('/days/')).reduce((t, [, dd]) => t + Object.values(dd.sessions || {}).reduce((u, x) => u + (x.wakings || []).length, 0), 0);
     console.log('  kørsel ' + run + ': ' + STEPS + ' tilfældige tryk, ' + sess + ' søvnperioder og ' + wk + ' opvågninger');
-    w.Date.now = realNow;
+    w.Date = RealDate;
   }
   ok('ingen ugyldige data eller JavaScript-fejl efter ' + totalSteps + ' tilfældige tryk', problems.length === 0, '\n    ' + problems.slice(0, 6).join('\n    '));
   done();

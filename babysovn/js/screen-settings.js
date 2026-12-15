@@ -1,7 +1,7 @@
 // Fanen Indstillinger og dens ark: barn og nat, dagsrytme, skærm, familie, enheder og sikkerhedskopi.
-import { RHYTHM_DEF } from './forecast.js';
+import { RHYTHM_DEF, typicalAwake } from './forecast.js';
 import { PLANS, appUrl, planSteps } from './plans.js';
-import { S, rt, ui } from './state.js';
+import { ctx, S, rt, ui } from './state.js';
 import { addDays, dm, esc, fmtCode, fmtDur, fmtMin, hapticsOn, hm, keyOf, MIN, todayKey } from './util.js';
 import { sheet, themePref } from './views.js';
 
@@ -11,6 +11,16 @@ const THEMES = [
   ['dark', 'Altid'],
   ['light', 'Aldrig'],
 ];
+// Hjælpetekst til "Tilsigtet vågentid": den typiske vågentid de seneste 14 dage.
+function awakeHint() {
+  let typ = null;
+  try {
+    typ = typicalAwake(ctx());
+  } catch {
+    typ = null;
+  }
+  return typ ? `i alt om dagen · typisk ${fmtDur(Math.round(typ / (5 * MIN)) * 5 * MIN)}` : 'i alt om dagen';
+}
 export function renderSettings() {
   const r = { ...RHYTHM_DEF, ...S.settings };
   const s = S.settings,
@@ -52,6 +62,7 @@ export function renderSettings() {
   <p class="sub small setnote">Reglerne bruges kun, når søvn og vågentid regnes ud. Alle opvågninger og amninger gemmes, som de er registreret.</p>
     <h3 class="grp mt-18">Dagsrytme</h3>
     <div class="card setcard">
+    <label class="srow"><span>Tilsigtet vågentid<small class="shint">${awakeHint()}</small></span><select id="setAwakeT">${opt([[0, 'Fra'], ...rangeSteps(480, 780, 15).map(m => [m, fmtDur(m * MIN)])], r.awakeTarget || 0)}</select></label>
     <label class="srow"><span>Putning tidligst</span><input type="time" id="setBedE" value="${esc(r.bedEarly)}"></label>
     <label class="srow"><span>Putning tilsigtet</span><input type="time" id="setBedT" value="${esc(r.bedTarget)}"></label>
     <label class="srow"><span>Putning senest<small class="shint">overskrides aldrig</small></span><input type="time" id="setBedL" value="${esc(r.bedLate)}"></label>

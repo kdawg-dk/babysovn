@@ -192,6 +192,7 @@ const SETTING_FIELDS = {
   setLong: (s, t) => (s.longNap = +t.value),
   setLead: (s, t) => (s.morningLead = +t.value),
   // Dagsrytme: mål og rammer for forslag til lur og puttetid
+  setAwakeT: (s, t) => (s.awakeTarget = +t.value),
   setBedE: (s, t) => t.value && (s.bedEarly = t.value),
   setBedT: (s, t) => t.value && (s.bedTarget = t.value),
   setBedL: (s, t) => t.value && (s.bedLate = t.value),

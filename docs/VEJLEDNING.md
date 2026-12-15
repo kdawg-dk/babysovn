@@ -107,6 +107,14 @@ i `isAdmin`) og tryk **Publish**. De nye regler tillader historikken (`history`)
 putning med planen), og hvad der er typisk de seneste 14 dage. Det regnes som "Vågentid om dagen" i Indsigt: tiden
 minus lurenes søvn (korte opvågninger i en lur under 15 min tæller som søvn).
 
+### Tilsigtet vågentid (fra version 90)
+Indstillinger → Dagsrytme → **Tilsigtet vågentid** (standard: Fra; 8–13 t i trin på 15 min; hjælpeteksten viser
+det typiske de seneste 14 dage). Med et mål lægger forslaget planen, så den samlede vågentid i dag rammer målet:
+forskellen til jeres typiske vinduer fordeles på de vågenvinduer, der er tilbage (også sidste før natten), i forhold
+til deres længde. Rammerne gælder stadig (korteste/længste vindue, sidste vindue mindst/højst, putning
+tidligst/senest); kan målet ikke nås inden for dem, vælges det tætteste, og "Derfor" siger hvorfor.
+Står den på Fra, regner forslaget præcis som før.
+
 Cloudflare udgiver automatisk, når en ny version skubbes til GitHub (`main`).
 
 ## Dobbeltregistreringer
